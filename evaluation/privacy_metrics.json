@@ -1,0 +1,628 @@
+{
+  "generated_at": "2026-12-08T19:13:08+00:00",
+  "run": {
+    "strategy": "fedprox",
+    "rounds": 3,
+    "config": {
+      "strategy": "fedprox",
+      "rounds": 3,
+      "local_epochs": 2,
+      "lr": 0.001,
+      "batch_size": 512,
+      "proximal_mu": 0.05,
+      "num_clients": 5,
+      "seed": 42,
+      "dp": {
+        "dp_enabled": true,
+        "noise_multiplier": 1.0,
+        "max_grad_norm": 1.0,
+        "delta": 1e-05
+      }
+    },
+    "final_global_val_mse": 328.07692260742186,
+    "data_source": "data/clients (CICIDS2017 partitions)"
+  },
+  "checks": {
+    "payload_leakage": {
+      "passed": true,
+      "detail": "11 payloads inspected; all weight-only: True; metrics whitelist ok: True",
+      "payloads": [
+        {
+          "passed": true,
+          "detail": "server->client global model: 20 arrays, 9435 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 40300 bytes",
+          "label": "server->client global model",
+          "arrays": 20,
+          "elements": 9435,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 40300
+        },
+        {
+          "passed": true,
+          "detail": "client_1->server update (as plaintext Parameters): 20 arrays, 9435 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 40300 bytes",
+          "label": "client_1->server update (as plaintext Parameters)",
+          "arrays": 20,
+          "elements": 9435,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 40300
+        },
+        {
+          "passed": true,
+          "detail": "client_2->server update (as plaintext Parameters): 20 arrays, 9435 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 40300 bytes",
+          "label": "client_2->server update (as plaintext Parameters)",
+          "arrays": 20,
+          "elements": 9435,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 40300
+        },
+        {
+          "passed": true,
+          "detail": "client_3->server update (as plaintext Parameters): 20 arrays, 9435 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 40300 bytes",
+          "label": "client_3->server update (as plaintext Parameters)",
+          "arrays": 20,
+          "elements": 9435,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 40300
+        },
+        {
+          "passed": true,
+          "detail": "client_4->server update (as plaintext Parameters): 20 arrays, 9435 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 40300 bytes",
+          "label": "client_4->server update (as plaintext Parameters)",
+          "arrays": 20,
+          "elements": 9435,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 40300
+        },
+        {
+          "passed": true,
+          "detail": "client_5->server update (as plaintext Parameters): 20 arrays, 9435 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 40300 bytes",
+          "label": "client_5->server update (as plaintext Parameters)",
+          "arrays": 20,
+          "elements": 9435,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 40300
+        },
+        {
+          "passed": true,
+          "detail": "client_1->server SecAgg masked upload: 21 arrays, 9436 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 78176 bytes",
+          "label": "client_1->server SecAgg masked upload",
+          "arrays": 21,
+          "elements": 9436,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 78176
+        },
+        {
+          "passed": true,
+          "detail": "client_2->server SecAgg masked upload: 21 arrays, 9436 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 78176 bytes",
+          "label": "client_2->server SecAgg masked upload",
+          "arrays": 21,
+          "elements": 9436,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 78176
+        },
+        {
+          "passed": true,
+          "detail": "client_3->server SecAgg masked upload: 21 arrays, 9436 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 78176 bytes",
+          "label": "client_3->server SecAgg masked upload",
+          "arrays": 21,
+          "elements": 9436,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 78176
+        },
+        {
+          "passed": true,
+          "detail": "client_4->server SecAgg masked upload: 21 arrays, 9436 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 78176 bytes",
+          "label": "client_4->server SecAgg masked upload",
+          "arrays": 21,
+          "elements": 9436,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 78176
+        },
+        {
+          "passed": true,
+          "detail": "client_5->server SecAgg masked upload: 21 arrays, 9436 elements (model has 9435; local data has 18272016); 0 raw rows and 0 feature/metadata names found in 78176 bytes",
+          "label": "client_5->server SecAgg masked upload",
+          "arrays": 21,
+          "elements": 9436,
+          "model_elements": 9435,
+          "shapes_match_model": true,
+          "dtype_ok": true,
+          "raw_row_matches": 0,
+          "forbidden_tokens_found": [],
+          "bytes": 78176
+        }
+      ],
+      "metrics": {
+        "passed": true,
+        "detail": "fit metrics keys ['delta', 'delta_adjusted', 'dp_steps', 'epsilon', 'max_grad_norm', 'noise_multiplier', 'num_examples', 'proximal_mu', 'sample_rate', 'train_loss']; non-whitelisted/non-scalar: []",
+        "keys": [
+          "delta",
+          "delta_adjusted",
+          "dp_steps",
+          "epsilon",
+          "max_grad_norm",
+          "noise_multiplier",
+          "num_examples",
+          "proximal_mu",
+          "sample_rate",
+          "train_loss"
+        ],
+        "violations": []
+      }
+    },
+    "tls": {
+      "passed": true,
+      "detail": "all 12 certificate checks pass (RSA-3072, 364 days left); gRPC TLS handshake ok, plaintext + untrusted-CA clients rejected",
+      "certificate": {
+        "ok": true,
+        "checks": {
+          "files_exist": true,
+          "parseable": true,
+          "ca_is_ca": true,
+          "server_signed_by_ca": true,
+          "key_matches_certificate": true,
+          "ca_in_validity_window": true,
+          "server_in_validity_window": true,
+          "not_expiring_soon": true,
+          "san_matches_host": true,
+          "server_auth_eku": true,
+          "key_strength_ok": true,
+          "sha2_signature": true
+        },
+        "details": {
+          "server_not_after": "2027-12-08T18:24:40+00:00",
+          "ca_not_after": "2027-12-08T18:24:40+00:00",
+          "remaining_days": 364,
+          "subject": "CN=localhost,O=FedGuard AI",
+          "issuer": "CN=FedGuard AI Private CA,O=FedGuard AI",
+          "san": {
+            "dns": [
+              "localhost"
+            ],
+            "ip": [
+              "127.0.0.1",
+              "::1"
+            ]
+          },
+          "key": "RSA-3072",
+          "signature_hash": "sha256"
+        }
+      },
+      "handshake": {
+        "tls_roundtrip": true,
+        "plaintext_client_rejected": true,
+        "untrusted_ca_rejected": true
+      }
+    },
+    "secure_aggregation": {
+      "passed": true,
+      "detail": "protocol active=True; plaintext parameter records uploaded=0; masked vectors uniform & uncorrelated=True (max |corr|=0.025); max |SecAgg aggregate - plain FedAvg|=9.46e-06 (tol 0.001)",
+      "masking": [
+        {
+          "round": 1,
+          "node": 1,
+          "corr_with_true_update": -0.00032609242930475016,
+          "mean_over_modulus": 0.5020682416138672,
+          "std_over_modulus": 0.2890530066070867,
+          "in_range": true
+        },
+        {
+          "round": 1,
+          "node": 2,
+          "corr_with_true_update": 0.011341258794207564,
+          "mean_over_modulus": 0.49758972787102324,
+          "std_over_modulus": 0.28945637654460177,
+          "in_range": true
+        },
+        {
+          "round": 1,
+          "node": 3,
+          "corr_with_true_update": -0.0004888224628288093,
+          "mean_over_modulus": 0.4997465771374455,
+          "std_over_modulus": 0.28870827760311857,
+          "in_range": true
+        },
+        {
+          "round": 1,
+          "node": 4,
+          "corr_with_true_update": 0.003792092002183569,
+          "mean_over_modulus": 0.49851826963024276,
+          "std_over_modulus": 0.2881617323305009,
+          "in_range": true
+        },
+        {
+          "round": 1,
+          "node": 5,
+          "corr_with_true_update": -0.010079628522245771,
+          "mean_over_modulus": 0.49919627276540424,
+          "std_over_modulus": 0.28793567038266443,
+          "in_range": true
+        },
+        {
+          "round": 2,
+          "node": 1,
+          "corr_with_true_update": 0.0011780698152905988,
+          "mean_over_modulus": 0.501347800626192,
+          "std_over_modulus": 0.28802305492250324,
+          "in_range": true
+        },
+        {
+          "round": 2,
+          "node": 2,
+          "corr_with_true_update": -0.009310036122371143,
+          "mean_over_modulus": 0.5007464658343848,
+          "std_over_modulus": 0.2880921084187997,
+          "in_range": true
+        },
+        {
+          "round": 2,
+          "node": 3,
+          "corr_with_true_update": -0.009030714171018748,
+          "mean_over_modulus": 0.4970694340068588,
+          "std_over_modulus": 0.2895295949946954,
+          "in_range": true
+        },
+        {
+          "round": 2,
+          "node": 4,
+          "corr_with_true_update": 0.009238055257250584,
+          "mean_over_modulus": 0.49491480820744177,
+          "std_over_modulus": 0.28890038132925877,
+          "in_range": true
+        },
+        {
+          "round": 2,
+          "node": 5,
+          "corr_with_true_update": 0.0029981475927080524,
+          "mean_over_modulus": 0.5022403271472013,
+          "std_over_modulus": 0.2902098007065493,
+          "in_range": true
+        },
+        {
+          "round": 3,
+          "node": 1,
+          "corr_with_true_update": -0.0023297634472571236,
+          "mean_over_modulus": 0.4972560697059958,
+          "std_over_modulus": 0.29006034057017654,
+          "in_range": true
+        },
+        {
+          "round": 3,
+          "node": 2,
+          "corr_with_true_update": 0.005900320231071154,
+          "mean_over_modulus": 0.49928237742378667,
+          "std_over_modulus": 0.2893986837072018,
+          "in_range": true
+        },
+        {
+          "round": 3,
+          "node": 3,
+          "corr_with_true_update": -0.002950443639861807,
+          "mean_over_modulus": 0.4930622383000583,
+          "std_over_modulus": 0.28693575748525685,
+          "in_range": true
+        },
+        {
+          "round": 3,
+          "node": 4,
+          "corr_with_true_update": -0.014172529296571694,
+          "mean_over_modulus": 0.5014382269089843,
+          "std_over_modulus": 0.2896436579714183,
+          "in_range": true
+        },
+        {
+          "round": 3,
+          "node": 5,
+          "corr_with_true_update": 0.02483255299192478,
+          "mean_over_modulus": 0.4936783064981734,
+          "std_over_modulus": 0.28914963912673586,
+          "in_range": true
+        }
+      ],
+      "aggregate_error_by_round": {
+        "1": 8.86321067809781e-06,
+        "2": 9.264424443246322e-06,
+        "3": 9.459257125851717e-06
+      },
+      "wire": {
+        "rounds": {
+          "1": {
+            "masked_upload_bytes": 390880,
+            "protocol_bytes": 36835,
+            "download_bytes": 441425,
+            "messages": 25
+          },
+          "2": {
+            "masked_upload_bytes": 390880,
+            "protocol_bytes": 36835,
+            "download_bytes": 441425,
+            "messages": 25
+          },
+          "3": {
+            "masked_upload_bytes": 390880,
+            "protocol_bytes": 36835,
+            "download_bytes": 441425,
+            "messages": 25
+          }
+        },
+        "total_masked_upload_bytes": 1172640,
+        "plaintext_parameter_records_uploaded_in_fit": 0,
+        "fit_uploads": 15,
+        "errors": 0
+      },
+      "audit_record": {
+        "protocol": "SecAgg+",
+        "mode": "flower_secaggplus_workflow",
+        "active": true,
+        "flwr_version": "1.13.1",
+        "parameters": {
+          "num_clients": 5,
+          "num_shares": 5,
+          "reconstruction_threshold": 3,
+          "neighbours_per_client": 5,
+          "max_colluders_tolerated": 2,
+          "max_dropouts_tolerated": 2,
+          "num_shares_requested": 5,
+          "reconstruction_threshold_requested": 3,
+          "clipping_range": 8.0,
+          "quantization_range": 4194304,
+          "modulus_range": 4294967296,
+          "max_weight": 1000000.0,
+          "quantisation_step": 3.814697265625e-06
+        },
+        "server_observes": [
+          "num_examples per client",
+          "scalar fit/evaluate metrics (train_loss, epsilon, val metrics ...)",
+          "the aggregated global model (public output of FL)",
+          "ciphertext / public-key traffic of the protocol"
+        ],
+        "server_does_not_observe": [
+          "any individual client's weight update (only masked uint32 vectors are uploaded)",
+          "partial sums over fewer than all active clients"
+        ],
+        "limitations": [
+          "honest-but-curious server model; a malicious server needs the active-set consistency checks of the full SecAgg+ paper",
+          "weights outside +/- clipping_range * max_weight/num_examples are clipped before quantisation",
+          "aggregate leaks membership signal unless combined with DP (Phase 5.3)",
+          "reconstruction needs >= reconstruction_threshold surviving neighbours; fewer aborts the round"
+        ],
+        "reason": null,
+        "measured": {
+          "wire": {
+            "total_masked_upload_bytes": 1172640,
+            "plaintext_parameter_records_uploaded_in_fit": 0,
+            "fit_uploads": 15,
+            "errors": 0
+          },
+          "elapsed_s": 835.1,
+          "rounds": 3
+        }
+      }
+    },
+    "dp_mechanics": {
+      "passed": true,
+      "detail": "per-sample grad norms up to 15.26 (C=1.0); ||sum of clipped|| = 9.166 <= B*C = 61.0; noise std 1.0024 vs sigma*C = 1.0000",
+      "batch": 61,
+      "max_raw_per_sample_norm": 15.255709648132324,
+      "clipped_sum_norm": 9.166138648986816,
+      "clipped_sum_bound": 61.0,
+      "noise_std_measured": 1.0023695230484009,
+      "noise_std_expected": 1.0,
+      "loss_finite": true
+    },
+    "dp_accounting": {
+      "passed": true,
+      "detail": "5 clients accounted; final epsilon in [1.169, 1.169]",
+      "per_client": {
+        "client_1": {
+          "ok": true,
+          "checks": {
+            "epsilon_positive_finite": true,
+            "non_decreasing_over_rounds": true,
+            "delta_below_1_over_n": true,
+            "matches_independent_rdp": true,
+            "within_budget": true
+          },
+          "n_train": 290032,
+          "delta": 3.4478954046450046e-07,
+          "delta_adjusted": true,
+          "final_epsilon": 1.16938708900871,
+          "independent_epsilon": 1.16938708900871,
+          "epsilon_by_round": [
+            1.0830259894891348,
+            1.1262065392489222,
+            1.16938708900871
+          ],
+          "noise_multiplier": 1.0,
+          "max_grad_norm": 1.0,
+          "sample_rate": 0.001763668430335097,
+          "total_steps": 3402,
+          "epsilon_by_epoch": [
+            1.0614357146092408,
+            1.0830259894891348,
+            1.1046162643690285,
+            1.1262065392489222,
+            1.1477968141288162,
+            1.16938708900871
+          ]
+        },
+        "client_2": {
+          "ok": true,
+          "checks": {
+            "epsilon_positive_finite": true,
+            "non_decreasing_over_rounds": true,
+            "delta_below_1_over_n": true,
+            "matches_independent_rdp": true,
+            "within_budget": true
+          },
+          "n_train": 290032,
+          "delta": 3.4478954046450046e-07,
+          "delta_adjusted": true,
+          "final_epsilon": 1.16938708900871,
+          "independent_epsilon": 1.16938708900871,
+          "epsilon_by_round": [
+            1.0830259894891348,
+            1.1262065392489222,
+            1.16938708900871
+          ],
+          "noise_multiplier": 1.0,
+          "max_grad_norm": 1.0,
+          "sample_rate": 0.001763668430335097,
+          "total_steps": 3402,
+          "epsilon_by_epoch": [
+            1.0614357146092408,
+            1.0830259894891348,
+            1.1046162643690285,
+            1.1262065392489222,
+            1.1477968141288162,
+            1.16938708900871
+          ]
+        },
+        "client_3": {
+          "ok": true,
+          "checks": {
+            "epsilon_positive_finite": true,
+            "non_decreasing_over_rounds": true,
+            "delta_below_1_over_n": true,
+            "matches_independent_rdp": true,
+            "within_budget": true
+          },
+          "n_train": 290032,
+          "delta": 3.4478954046450046e-07,
+          "delta_adjusted": true,
+          "final_epsilon": 1.16938708900871,
+          "independent_epsilon": 1.16938708900871,
+          "epsilon_by_round": [
+            1.0830259894891348,
+            1.1262065392489222,
+            1.16938708900871
+          ],
+          "noise_multiplier": 1.0,
+          "max_grad_norm": 1.0,
+          "sample_rate": 0.001763668430335097,
+          "total_steps": 3402,
+          "epsilon_by_epoch": [
+            1.0614357146092408,
+            1.0830259894891348,
+            1.1046162643690285,
+            1.1262065392489222,
+            1.1477968141288162,
+            1.16938708900871
+          ]
+        },
+        "client_4": {
+          "ok": true,
+          "checks": {
+            "epsilon_positive_finite": true,
+            "non_decreasing_over_rounds": true,
+            "delta_below_1_over_n": true,
+            "matches_independent_rdp": true,
+            "within_budget": true
+          },
+          "n_train": 290032,
+          "delta": 3.4478954046450046e-07,
+          "delta_adjusted": true,
+          "final_epsilon": 1.16938708900871,
+          "independent_epsilon": 1.16938708900871,
+          "epsilon_by_round": [
+            1.0830259894891348,
+            1.1262065392489222,
+            1.16938708900871
+          ],
+          "noise_multiplier": 1.0,
+          "max_grad_norm": 1.0,
+          "sample_rate": 0.001763668430335097,
+          "total_steps": 3402,
+          "epsilon_by_epoch": [
+            1.0614357146092408,
+            1.0830259894891348,
+            1.1046162643690285,
+            1.1262065392489222,
+            1.1477968141288162,
+            1.16938708900871
+          ]
+        },
+        "client_5": {
+          "ok": true,
+          "checks": {
+            "epsilon_positive_finite": true,
+            "non_decreasing_over_rounds": true,
+            "delta_below_1_over_n": true,
+            "matches_independent_rdp": true,
+            "within_budget": true
+          },
+          "n_train": 290032,
+          "delta": 3.4478954046450046e-07,
+          "delta_adjusted": true,
+          "final_epsilon": 1.16938708900871,
+          "independent_epsilon": 1.16938708900871,
+          "epsilon_by_round": [
+            1.0830259894891348,
+            1.1262065392489222,
+            1.16938708900871
+          ],
+          "noise_multiplier": 1.0,
+          "max_grad_norm": 1.0,
+          "sample_rate": 0.001763668430335097,
+          "total_steps": 3402,
+          "epsilon_by_epoch": [
+            1.0614357146092408,
+            1.0830259894891348,
+            1.1046162643690285,
+            1.1262065392489222,
+            1.1477968141288162,
+            1.16938708900871
+          ]
+        }
+      },
+      "max_epsilon": 1.16938708900871,
+      "epsilon_budget": null
+    }
+  },
+  "all_passed": true,
+  "caveats": [
+    "Opacus noise uses torch's non-cryptographic PRNG (secure_mode needs torchcsprng).",
+    "Client-level DP is applied on each client's local DP-SGD steps (sample-level guarantee per client, Poisson-sampled mini-batches); it is not a user-level guarantee over the whole federation.",
+    "TLS uses a private CA and authenticates the server only (no client certificates / mTLS).",
+    "SecAgg+ hides individual updates from an honest-but-curious server; num_examples and scalar metrics stay visible."
+  ]
+}

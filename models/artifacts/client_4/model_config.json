@@ -1,0 +1,9 @@
+{
+  "n_features": 63,
+  "hidden_dims": [
+    48,
+    24
+  ],
+  "latent_dim": 12,
+  "dropout": 0.1
+}

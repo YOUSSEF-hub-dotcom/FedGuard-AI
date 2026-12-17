@@ -1,0 +1,382 @@
+{
+  "config": {
+    "epochs": 30,
+    "batch_size": 512,
+    "seed": 42
+  },
+  "clients": {
+    "client_1": {
+      "client": "client_1",
+      "autoencoder": {
+        "epochs_run": 30,
+        "best_epoch": 30,
+        "best_val_loss": 13.436528432236397,
+        "train_seconds": 348.3858468532562,
+        "device": "cuda"
+      },
+      "val_benchmark": {
+        "kmeans": {
+          "precision": 0.8990184607384295,
+          "recall": 0.2857246152256998,
+          "f1": 0.43363275799902806,
+          "fpr": 0.04999195494770716,
+          "pr_auc": 0.8699891882789873,
+          "roc_auc": 0.8720732221086779,
+          "tp": 27661,
+          "fp": 3107,
+          "tn": 59043,
+          "fn": 69149,
+          "latency_ms_batch": 76.32689999991271,
+          "latency_ms_per_1k": 0.4801641922490734,
+          "threshold": 1.3624712228775024,
+          "flag_rate": 0.19355812783090084,
+          "fit_seconds": 0.6113020000002507,
+          "train_noise_fraction": null
+        },
+        "dbscan": {
+          "precision": 0.9621814995984522,
+          "recall": 0.8167957855593431,
+          "f1": 0.8835478680611424,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.9451624517125774,
+          "roc_auc": 0.9382673496941826,
+          "tp": 79074,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 17736,
+          "latency_ms_batch": 966.76750000006,
+          "latency_ms_per_1k": 6.081828761953069,
+          "threshold": 0.26397227197885487,
+          "flag_rate": 0.5169979869149471,
+          "fit_seconds": 16.94425069999943,
+          "train_noise_fraction": 0.00355
+        },
+        "hdbscan": {
+          "precision": 0.5117813383600377,
+          "recall": 0.03365354818717075,
+          "f1": 0.06315422191207258,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.7310378182563423,
+          "roc_auc": 0.7634869266861473,
+          "tp": 3258,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 93552,
+          "latency_ms_batch": 1000.8362999997189,
+          "latency_ms_per_1k": 6.2961518621019055,
+          "threshold": 5.7091307401657065,
+          "flag_rate": 0.040047810770005035,
+          "fit_seconds": 14.936910800000078,
+          "train_noise_fraction": 0.2587
+        }
+      },
+      "winner": "dbscan",
+      "val_mse_normal": 13.436528432236397
+    },
+    "client_2": {
+      "client": "client_2",
+      "autoencoder": {
+        "epochs_run": 30,
+        "best_epoch": 30,
+        "best_val_loss": 13.03911057477429,
+        "train_seconds": 350.73290729522705,
+        "device": "cuda"
+      },
+      "val_benchmark": {
+        "kmeans": {
+          "precision": 0.7869481765834933,
+          "recall": 0.17935538300498383,
+          "f1": 0.2921305426553852,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.7337945966463633,
+          "roc_auc": 0.8186275465320498,
+          "tp": 11480,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 52527,
+          "latency_ms_batch": 53.823799999918265,
+          "latency_ms_per_1k": 0.42664140713490545,
+          "threshold": 1.3542841672897337,
+          "flag_rate": 0.11563369452349057,
+          "fit_seconds": 0.33848349999971106,
+          "train_noise_fraction": null
+        },
+        "dbscan": {
+          "precision": 0.9226191958172538,
+          "recall": 0.5789523020919587,
+          "f1": 0.7114579733517644,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.8895539503806569,
+          "roc_auc": 0.9271285775875706,
+          "tp": 37057,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 26950,
+          "latency_ms_batch": 447.9787000000215,
+          "latency_ms_per_1k": 3.5509618966844605,
+          "threshold": 0.2945352360606193,
+          "flag_rate": 0.3183731382325198,
+          "fit_seconds": 13.107346300000245,
+          "train_noise_fraction": 0.0034
+        },
+        "hdbscan": {
+          "precision": 0.2729824561403509,
+          "recall": 0.018232380833346353,
+          "f1": 0.03418177557775109,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.6371469103046297,
+          "roc_auc": 0.7457570708181668,
+          "tp": 1167,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 62840,
+          "latency_ms_batch": 793.1130000006306,
+          "latency_ms_per_1k": 6.286714173614072,
+          "threshold": 5.501770138740537,
+          "flag_rate": 0.033886347963252135,
+          "fit_seconds": 14.950803199999427,
+          "train_noise_fraction": 0.25735
+        }
+      },
+      "winner": "dbscan",
+      "val_mse_normal": 13.03911057477429
+    },
+    "client_3": {
+      "client": "client_3",
+      "autoencoder": {
+        "epochs_run": 30,
+        "best_epoch": 30,
+        "best_val_loss": 12.965191421164873,
+        "train_seconds": 349.16655135154724,
+        "device": "cuda"
+      },
+      "val_benchmark": {
+        "kmeans": {
+          "precision": 0.09202453987730061,
+          "recall": 0.006946435265838975,
+          "f1": 0.012917777322124256,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.4004340417889367,
+          "roc_auc": 0.5411192955098133,
+          "tp": 315,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 45032,
+          "latency_ms_batch": 46.05799999990268,
+          "latency_ms_per_1k": 0.42845846860752096,
+          "threshold": 1.3663536071777342,
+          "flag_rate": 0.031842749099974886,
+          "fit_seconds": 0.3789828999997553,
+          "train_noise_fraction": null
+        },
+        "dbscan": {
+          "precision": 0.2905729285551244,
+          "recall": 0.028072419344168303,
+          "f1": 0.05119851994851995,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.6119353235436694,
+          "roc_auc": 0.8056102850849535,
+          "tp": 1273,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 44074,
+          "latency_ms_batch": 380.84280000020954,
+          "latency_ms_per_1k": 3.5428225903998207,
+          "threshold": 0.26242820471525186,
+          "flag_rate": 0.040754625710484944,
+          "fit_seconds": 14.37692750000042,
+          "train_noise_fraction": 0.00225
+        },
+        "hdbscan": {
+          "precision": 0.543880246551218,
+          "recall": 0.08172536220698172,
+          "f1": 0.14209850271275473,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.5621130035050669,
+          "roc_auc": 0.7140399115280205,
+          "tp": 3706,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 41641,
+          "latency_ms_batch": 548.5851999992519,
+          "latency_ms_per_1k": 5.103260556101583,
+          "threshold": 7.005291604995713,
+          "flag_rate": 0.06338781547392021,
+          "fit_seconds": 14.965428999999858,
+          "train_noise_fraction": 0.25555
+        }
+      },
+      "winner": "hdbscan",
+      "val_mse_normal": 12.965191421164873
+    },
+    "client_4": {
+      "client": "client_4",
+      "autoencoder": {
+        "epochs_run": 30,
+        "best_epoch": 29,
+        "best_val_loss": 12.3753026472053,
+        "train_seconds": 348.80978631973267,
+        "device": "cuda"
+      },
+      "val_benchmark": {
+        "kmeans": {
+          "precision": 0.0016061676839061998,
+          "recall": 0.001092896174863388,
+          "f1": 0.0013007284079084287,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.10711100956697894,
+          "roc_auc": 0.6823029283111105,
+          "tp": 5,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 4570,
+          "latency_ms_batch": 24.554600000556093,
+          "latency_ms_per_1k": 0.36799700263103924,
+          "threshold": 1.2803741872310639,
+          "flag_rate": 0.04665417759460472,
+          "fit_seconds": 0.2288143999994645,
+          "train_noise_fraction": null
+        },
+        "dbscan": {
+          "precision": 0.316622691292876,
+          "recall": 0.31475409836065577,
+          "f1": 0.3156856297270635,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.2714513499983381,
+          "roc_auc": 0.9042211395838555,
+          "tp": 1440,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 3135,
+          "latency_ms_batch": 264.52770000105374,
+          "latency_ms_per_1k": 3.9644466092327275,
+          "threshold": 0.27856873869895904,
+          "flag_rate": 0.06816035968527538,
+          "fit_seconds": 9.995451400000093,
+          "train_noise_fraction": 0.00285
+        },
+        "hdbscan": {
+          "precision": 0.007979572294924991,
+          "recall": 0.00546448087431694,
+          "f1": 0.006486766995329528,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.0843324118194252,
+          "roc_auc": 0.6415902386698847,
+          "tp": 25,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 4550,
+          "latency_ms_batch": 265.40989999921294,
+          "latency_ms_per_1k": 3.9776680404527975,
+          "threshold": 6.609666204452502,
+          "flag_rate": 0.04695391532409142,
+          "fit_seconds": 14.851414700000532,
+          "train_noise_fraction": 0.27245
+        }
+      },
+      "winner": "dbscan",
+      "val_mse_normal": 12.3753026472053
+    },
+    "client_5": {
+      "client": "client_5",
+      "autoencoder": {
+        "epochs_run": 30,
+        "best_epoch": 29,
+        "best_val_loss": 12.019430078279635,
+        "train_seconds": 270.2746071815491,
+        "device": "cuda"
+      },
+      "val_benchmark": {
+        "kmeans": {
+          "precision": 0.026620732853116193,
+          "recall": 0.07929104477611941,
+          "f1": 0.03985932004689332,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.023289802179832148,
+          "roc_auc": 0.6204249693807711,
+          "tp": 85,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 987,
+          "latency_ms_batch": 13.159899999664049,
+          "latency_ms_per_1k": 0.2081538072136922,
+          "threshold": 1.4022456228733062,
+          "flag_rate": 0.05050457119357186,
+          "fit_seconds": 0.2158342000002449,
+          "train_noise_fraction": null
+        },
+        "dbscan": {
+          "precision": 0.2417662844596243,
+          "recall": 0.9244402985074627,
+          "f1": 0.3832914329916844,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.256447720230988,
+          "roc_auc": 0.9668823321045616,
+          "tp": 991,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 81,
+          "latency_ms_batch": 137.7892000000429,
+          "latency_ms_per_1k": 2.179450191389752,
+          "threshold": 0.26412238031625734,
+          "flag_rate": 0.06483502578216443,
+          "fit_seconds": 12.83525759999975,
+          "train_noise_fraction": 0.00365
+        },
+        "hdbscan": {
+          "precision": 0.0022471910112359553,
+          "recall": 0.0065298507462686565,
+          "f1": 0.0033436828278003345,
+          "fpr": 0.05000804505229284,
+          "pr_auc": 0.03050250337503798,
+          "roc_auc": 0.7470010491588719,
+          "tp": 7,
+          "fp": 3108,
+          "tn": 59042,
+          "fn": 1065,
+          "latency_ms_batch": 277.72339999864926,
+          "latency_ms_per_1k": 4.39282844577282,
+          "threshold": 6.3405575990676875,
+          "flag_rate": 0.049270823447534084,
+          "fit_seconds": 14.266065799998614,
+          "train_noise_fraction": 0.2836
+        }
+      },
+      "winner": "dbscan",
+      "val_mse_normal": 12.019430078279635
+    }
+  },
+  "global": {
+    "detectors": {
+      "kmeans": {
+        "precision": 0.36124361554724915,
+        "recall": 0.11048207488950108,
+        "f1": 0.15596822528626786,
+        "fpr": 0.050004827031375695,
+        "roc_auc": 0.7069095923684845,
+        "pr_auc": 0.4269237276922196,
+        "latency_ms_per_1k": 0.3822829755672462
+      },
+      "dbscan": {
+        "precision": 0.5467525199446662,
+        "recall": 0.5326029807727177,
+        "f1": 0.46903628481603493,
+        "fpr": 0.05000804505229284,
+        "roc_auc": 0.9084219368110247,
+        "pr_auc": 0.594910159173246,
+        "latency_ms_per_1k": 3.863902009931966
+      },
+      "hdbscan": {
+        "precision": 0.26777416087155353,
+        "recall": 0.029121124569616887,
+        "f1": 0.04985299000514165,
+        "fpr": 0.05000804505229284,
+        "roc_auc": 0.7223750393722181,
+        "pr_auc": 0.4090265294521004,
+        "latency_ms_per_1k": 5.211324615608636
+      }
+    },
+    "winner": "dbscan",
+    "justification": "Selected by highest macro validation F1, with PR-AUC as the tie-breaker; FPR is the final tie-break. Latency is reported but is not used to tune on test data."
+  }
+}

@@ -1,0 +1,238 @@
+# FedGuard AI
+
+Privacy-preserving **federated network intrusion detection** across five Non-IID organizations using CICIDS2017. The ML pipeline combines a Normal-only Autoencoder with a client-local K-Means / DBSCAN / HDBSCAN detector and a `NORMAL` / `MEDIUM` / `HIGH` hybrid severity scorer. Flower provides FedAvg/FedProx training; Phase 5 adds TLS, SecAgg+ and Opacus Differential Privacy; Phase 6 evaluates the held-out client test partitions; Phases 7–8 provide the FastAPI service, Streamlit dashboard, integration tests and demo documentation.
+
+**Project phases:** 0–2 preprocessing and partitioning · 3 local ML · 4 federated learning · 5 privacy/security · 6 scientific evaluation · 7 backend/dashboard · 8 integration/fault tolerance/documentation.
+
+The normative data and module contracts are in [`docs/CONTRACTS.md`](docs/CONTRACTS.md). Architecture and defense/demo guidance are in [`docs/ARCHITECTURE_AND_DEMO.md`](docs/ARCHITECTURE_AND_DEMO.md).
+
+---
+
+## 1. Environment setup
+
+Python **3.10 or 3.11** is recommended. Use a virtual environment from the repository root.
+
+### Windows PowerShell
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+```
+
+### Linux / macOS
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+```
+
+### PyTorch / CUDA
+
+For a CUDA-capable NVIDIA machine, install the PyTorch 2.5.1 wheel matching the machine's supported CUDA runtime using the official PyTorch installation selector. For example, for CUDA 12.1:
+
+```bash
+pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+```
+
+For CPU-only machines:
+
+```bash
+pip install torch==2.5.1
+```
+
+Then install the remaining pinned project dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+The requirements include NumPy, pandas, PyArrow, scikit-learn, Flower 1.13.1, Opacus, cryptography, FastAPI, Pydantic v2, HTTPX, Uvicorn, Streamlit, Plotly and pytest. For Flower's optional Ray-backed simulator only, also install:
+
+```bash
+pip install "flwr[simulation]==1.13.1"
+```
+
+---
+
+## 2. Prepare CICIDS2017 data (Phases 1–2)
+
+Place the eight CICIDS2017 `MachineLearningCVE/*.csv` source files in `data/raw/`. Do not place client test labels into any training pipeline; the preprocessing runner owns cleaning, splitting and local scaling.
+
+Run the full preprocessing pipeline:
+
+```bash
+python -m preprocessing.run_pipeline
+```
+
+For a quick pipeline smoke test only:
+
+```bash
+python -m preprocessing.run_pipeline --sample-frac 0.05
+```
+
+The pipeline produces:
+
+- `data/processed/cleaned_cicids2017.parquet`
+- `data/processed/feature_schema.json`
+- `data/processed/cleaning_report.json`
+- `data/clients/client_1/` through `client_5/`, each with `train.parquet`, `val.parquet`, `test.parquet`, `scaler.joblib` and `stats.json`
+
+Each client's `train` split is Normal-only. Client scalers are fitted on that client's training data only. The five client partitions retain their different attack-family profiles.
+
+---
+
+## 3. Train local models (Phase 3)
+
+Train all five client-local Autoencoders, benchmark the three latent clustering detectors on validation, select each client's winner, calibrate the hybrid scorer on validation-Normal data and save the local artifacts:
+
+```bash
+python -m models.train_local_baseline --all-clients --epochs 30 --device auto
+```
+
+Artifacts are written to `models/artifacts/client_i/` and the local comparison report to `evaluation/`. For a quick development run, cap training rows and epochs, but do not present the smoke-run metrics as final research results.
+
+---
+
+## 4. Run federated learning (Phase 4)
+
+Run the Flower in-process experiment for FedAvg and FedProx:
+
+```bash
+python -m federated.run_fl_experiments --rounds 30 --local-epochs 2 --mu 0.05
+```
+
+The experiment compares the local-only, FedAvg and FedProx paradigms, records round metrics and communication bytes, and saves the selected global Autoencoder. Only Autoencoder weights are federated; local scalers and clustering detectors remain on each client.
+
+For the networked mode, start the server and one client process per organization:
+
+```bash
+python -m federated.server --strategy fedprox --mu 0.05 --rounds 30 --address 0.0.0.0:8080 --tls
+python -m federated.client --client-id 1 --server-address 127.0.0.1:8080 --tls
+# Repeat the client command for --client-id 2, 3, 4 and 5.
+```
+
+Use the same TLS CA certificate on the clients. Secure Aggregation is supported through the Phase-5 Flower Driver/ClientApp workflow; the legacy `start_server` path refuses SecAgg+ rather than silently claiming it is active.
+
+---
+
+## 5. Run privacy and security checks (Phase 5)
+
+Run the TLS + SecAgg+ + Opacus DP audit against the real client partitions:
+
+```bash
+python -m privacy.run_privacy_checks --rounds 3 --strategy fedprox --device auto
+```
+
+This writes the privacy audit and the persistent per-client accountant report. A synthetic-only protocol smoke test (not CICIDS2017 evidence) is:
+
+```bash
+python -m privacy.run_privacy_checks --synthetic --rounds 3 --strategy fedprox --device cpu
+```
+
+The audit reports TLS transport checks, SecAgg+ masking/protocol checks and Opacus DP mechanics/accounting. Interpret these as separate complementary protections; see `docs/CONTRACTS.md` and `docs/ARCHITECTURE_AND_DEMO.md`.
+
+---
+
+## 6. Run the scientific evaluation (Phase 6)
+
+Run all mandatory comparisons on the real five-client partitions:
+
+```bash
+python -m evaluation.experiments --run --device auto
+```
+
+Or aggregate existing Phase 3–5 artifacts without retraining:
+
+```bash
+python -m evaluation.experiments --aggregate-only
+```
+
+A five-client synthetic smoke run is:
+
+```bash
+python -m evaluation.experiments --synthetic --fast --reference-fl --skip-dp --device cpu
+```
+
+Phase 6 writes:
+
+- `evaluation/final_evaluation_report.md`
+- `evaluation/all_experiments.json`
+
+The report includes clustering comparison; local vs centralized reference vs federated; FedAvg vs FedProx under Non-IID; no-DP vs two DP noise settings; and empirically resampled IID vs original Non-IID behavior. Test labels are accessed only after prediction. Missing real artifacts remain explicitly unavailable; privacy budgets are never estimated when accountant outputs are absent.
+
+---
+
+## 7. Launch the FastAPI backend and Streamlit dashboard (Phase 7)
+
+### One-command demo launcher
+
+From the repository root:
+
+```bash
+python scripts/run_demo.py
+```
+
+The launcher starts:
+
+- FastAPI: `http://127.0.0.1:8000`
+- Swagger API docs: `http://127.0.0.1:8000/docs`
+- Streamlit dashboard: `http://127.0.0.1:8501`
+
+Stop both processes with `Ctrl+C`. You can start only one service when needed:
+
+```bash
+python scripts/run_demo.py --backend-only
+python scripts/run_demo.py --dashboard-only
+```
+
+### Launch services independently
+
+```bash
+uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+streamlit run dashboard/app.py
+```
+
+The dashboard consumes the FastAPI endpoints. Its **Use direct local service fallback** toggle is for standalone local demonstrations; it calls the same backend service layer in-process and does not move model inference or parquet access into Streamlit.
+
+### Main API endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | API and loaded-model status |
+| `POST` | `/api/v1/predict` | Client-specific 63-feature batch inference or feature-only test-split replay |
+| `POST` | `/score` | Backward-compatible feature-name keyed scoring contract from `docs/CONTRACTS.md` |
+| `GET` | `/api/v1/clients/status` | Five organization profiles, dataset stats, model status and local metrics |
+| `GET` | `/api/v1/federated/progress` | FedAvg/FedProx round history and communication bytes |
+| `GET` | `/api/v1/privacy/status` | TLS, SecAgg+ and Opacus audit/accountant summary |
+| `GET` | `/api/v1/evaluation/summary` | Phase 6 comparison artifacts |
+| `GET` | `/api/v1/alerts` | Bounded prediction/alert ring buffer |
+
+`POST /api/v1/predict` accepts either `flows` (an `N × 63` list of raw feature values, transformed by the selected client's scaler) or `use_test_sample=true` plus `sample_size`. The test replay reader requests only the ordered feature columns; it does not read `y` or `attack_category`. If model artifacts or parquet files are absent, the backend can use a deterministic seeded synthetic demo fallback and returns `artifact_mode` / `traffic_source` to make that state visible. A seeded fallback is not a trained detector and must not be used as scientific performance evidence.
+
+For optional JSON alert persistence, set `FEDGUARD_ALERT_LOG` to a protected local path. The default is a bounded in-memory ring buffer.
+
+---
+
+## 8. End-to-end tests and verification (Phase 8)
+
+Run all project tests from the repository root:
+
+```bash
+python -m pytest -q
+```
+
+The suite covers preprocessing invariants, model contracts, federated aggregation, TLS/SecAgg+/Opacus privacy behavior, Phase 6 metrics/reports, FastAPI endpoint integration, malformed input rejection, alert logging, dashboard import/helpers and the Flower client-dropout test (when Flower and its test dependencies are installed).
+
+The recommended full verification environment is the pinned Python 3.10–3.11 environment from section 1. If optional dependencies are missing, pytest may report a collection/import error or skip an integration test; record the environment limitation rather than describing the whole suite as passing.
+
+---
+
+## 9. Important deployment and research caveats
+
+- The default API launcher is for localhost demos, not an internet-facing production service. Add authentication/authorization, TLS termination, request limits, secret management and operational log retention before deployment.
+- TLS, SecAgg+ and DP solve different problems and do not replace one another.
+- Local scalers and local clustering detectors are intentionally not federated.
+- The centralized reference is an offline benchmark on pooled client-scaled Normal training rows; it is not a production global-scaler design.
+- Synthetic fallback predictions are solely for UI bootability. Final performance claims require actual trained model artifacts, the real five-client partitions, completed Phase 6 reports and a passing full test suite.

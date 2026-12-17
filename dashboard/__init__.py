@@ -1,0 +1,1 @@
+"""FedGuard Streamlit dashboard package."""

@@ -1,0 +1,1231 @@
+{
+  "schema_version": "1.0",
+  "data_source": "CICIDS2017 client partitions",
+  "num_clients": 5,
+  "config": {
+    "seed": 42,
+    "epochs": 30,
+    "rounds": 30,
+    "local_epochs": 2,
+    "batch_size": 512,
+    "lr": 0.001,
+    "fedprox_mu": 0.01,
+    "max_train_rows": null,
+    "scaled_clip": 100.0,
+    "reference_fl_engine": false,
+    "dp_runs_requested": true
+  },
+  "per_client_test": {
+    "client_1": {
+      "client": "client_1",
+      "n_test": 158959,
+      "metrics": {
+        "precision": 0.9455872884222932,
+        "recall": 0.8950304207253458,
+        "f1": 0.9196145233015994,
+        "fpr": 0.08022526146419952,
+        "roc_auc": 0.9520251691657791,
+        "pr_auc": 0.9598792952745161,
+        "tp": 86647,
+        "fp": 4986,
+        "tn": 57164,
+        "fn": 10162
+      },
+      "per_attack_family": {
+        "DoS": {
+          "status": "ok",
+          "n_attack": 96809,
+          "n_normal": 62150,
+          "precision": 0.9455872884222932,
+          "recall": 0.8950304207253458,
+          "f1": 0.9196145233015994,
+          "fpr": 0.08022526146419952,
+          "roc_auc": 0.9520251691657791,
+          "pr_auc": 0.9598792952745161,
+          "tp": 86647,
+          "fp": 4986,
+          "tn": 57164,
+          "fn": 10162
+        },
+        "DDoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "PortScan": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Brute Force": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Web Attacks": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        }
+      }
+    },
+    "client_2": {
+      "client": "client_2",
+      "n_test": 126157,
+      "metrics": {
+        "precision": 0.8920735492433162,
+        "recall": 0.6511006608652179,
+        "f1": 0.7527726599472563,
+        "fpr": 0.08112630732099758,
+        "roc_auc": 0.9075321669174332,
+        "pr_auc": 0.8770736090819569,
+        "tp": 41675,
+        "fp": 5042,
+        "tn": 57108,
+        "fn": 22332
+      },
+      "per_attack_family": {
+        "DoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "DDoS": {
+          "status": "ok",
+          "n_attack": 64007,
+          "n_normal": 62150,
+          "precision": 0.8920735492433162,
+          "recall": 0.6511006608652179,
+          "f1": 0.7527726599472563,
+          "fpr": 0.08112630732099758,
+          "roc_auc": 0.9075321669174332,
+          "pr_auc": 0.8770736090819569,
+          "tp": 41675,
+          "fp": 5042,
+          "tn": 57108,
+          "fn": 22332
+        },
+        "PortScan": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Brute Force": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Web Attacks": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        }
+      }
+    },
+    "client_3": {
+      "client": "client_3",
+      "n_test": 107497,
+      "metrics": {
+        "precision": 0.439576452302312,
+        "recall": 0.09978609389816305,
+        "f1": 0.16264984453909886,
+        "fpr": 0.0928238133547868,
+        "roc_auc": 0.5883350229652207,
+        "pr_auc": 0.46025635169212187,
+        "tp": 4525,
+        "fp": 5769,
+        "tn": 56381,
+        "fn": 40822
+      },
+      "per_attack_family": {
+        "DoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "DDoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "PortScan": {
+          "status": "ok",
+          "n_attack": 45347,
+          "n_normal": 62150,
+          "precision": 0.439576452302312,
+          "recall": 0.09978609389816305,
+          "f1": 0.16264984453909886,
+          "fpr": 0.0928238133547868,
+          "roc_auc": 0.5883350229652207,
+          "pr_auc": 0.46025635169212187,
+          "tp": 4525,
+          "fp": 5769,
+          "tn": 56381,
+          "fn": 40822
+        },
+        "Brute Force": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Web Attacks": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62150,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        }
+      }
+    },
+    "client_4": {
+      "client": "client_4",
+      "n_test": 66724,
+      "metrics": {
+        "precision": 0.3920285544318858,
+        "recall": 0.7202185792349727,
+        "f1": 0.5077041602465331,
+        "fpr": 0.08222175738949943,
+        "roc_auc": 0.8857556338033743,
+        "pr_auc": 0.2553547331669352,
+        "tp": 3295,
+        "fp": 5110,
+        "tn": 57039,
+        "fn": 1280
+      },
+      "per_attack_family": {
+        "DoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "DDoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "PortScan": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Brute Force": {
+          "status": "ok",
+          "n_attack": 4575,
+          "n_normal": 62149,
+          "precision": 0.3920285544318858,
+          "recall": 0.7202185792349727,
+          "f1": 0.5077041602465331,
+          "fpr": 0.08222175738949943,
+          "roc_auc": 0.8857556338033743,
+          "pr_auc": 0.2553547331669352,
+          "tp": 3295,
+          "fp": 5110,
+          "tn": 57039,
+          "fn": 1280
+        },
+        "Web Attacks": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        }
+      }
+    },
+    "client_5": {
+      "client": "client_5",
+      "n_test": 63220,
+      "metrics": {
+        "precision": 0.16149975653303036,
+        "recall": 0.9290382819794585,
+        "f1": 0.2751659292035398,
+        "fpr": 0.08312281774445285,
+        "roc_auc": 0.9504310361988257,
+        "pr_auc": 0.19817482900154948,
+        "tp": 995,
+        "fp": 5166,
+        "tn": 56983,
+        "fn": 76
+      },
+      "per_attack_family": {
+        "DoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "DDoS": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "PortScan": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Brute Force": {
+          "status": "no_samples",
+          "n_attack": 0,
+          "n_normal": 62149,
+          "precision": null,
+          "recall": null,
+          "f1": null,
+          "fpr": null,
+          "roc_auc": null,
+          "pr_auc": null,
+          "tp": 0,
+          "fp": 0,
+          "tn": 0,
+          "fn": 0
+        },
+        "Web Attacks": {
+          "status": "ok",
+          "n_attack": 1071,
+          "n_normal": 62149,
+          "precision": 0.16149975653303036,
+          "recall": 0.9290382819794585,
+          "f1": 0.2751659292035398,
+          "fpr": 0.08312281774445285,
+          "roc_auc": 0.9504310361988257,
+          "pr_auc": 0.19817482900154948,
+          "tp": 995,
+          "fp": 5166,
+          "tn": 56983,
+          "fn": 76
+        }
+      }
+    }
+  },
+  "macro_test": {
+    "precision": 0.5661531201865675,
+    "recall": 0.6590348073406316,
+    "f1": 0.5235814234476055,
+    "fpr": 0.08390399145478725,
+    "roc_auc": 0.8568158058101266,
+    "pr_auc": 0.5501477636434159
+  },
+  "pooled_confusion": {
+    "tp": 137137,
+    "fp": 26073,
+    "tn": 284675,
+    "fn": 74672
+  },
+  "per_attack_family": {
+    "DoS": {
+      "status": "ok",
+      "n_attack": 96809,
+      "n_normal": 62150,
+      "precision": 0.9455872884222932,
+      "recall": 0.8950304207253458,
+      "f1": 0.9196145233015994,
+      "fpr": 0.08022526146419952,
+      "roc_auc": 0.9520251691657791,
+      "pr_auc": 0.9598792952745161
+    },
+    "DDoS": {
+      "status": "ok",
+      "n_attack": 64007,
+      "n_normal": 62150,
+      "precision": 0.8920735492433162,
+      "recall": 0.6511006608652179,
+      "f1": 0.7527726599472563,
+      "fpr": 0.08112630732099758,
+      "roc_auc": 0.9075321669174332,
+      "pr_auc": 0.8770736090819569
+    },
+    "PortScan": {
+      "status": "ok",
+      "n_attack": 45347,
+      "n_normal": 62150,
+      "precision": 0.439576452302312,
+      "recall": 0.09978609389816305,
+      "f1": 0.16264984453909886,
+      "fpr": 0.0928238133547868,
+      "roc_auc": 0.5883350229652207,
+      "pr_auc": 0.46025635169212187
+    },
+    "Brute Force": {
+      "status": "ok",
+      "n_attack": 4575,
+      "n_normal": 62149,
+      "precision": 0.3920285544318858,
+      "recall": 0.7202185792349727,
+      "f1": 0.5077041602465331,
+      "fpr": 0.08222175738949943,
+      "roc_auc": 0.8857556338033743,
+      "pr_auc": 0.2553547331669352
+    },
+    "Web Attacks": {
+      "status": "ok",
+      "n_attack": 1071,
+      "n_normal": 62149,
+      "precision": 0.16149975653303036,
+      "recall": 0.9290382819794585,
+      "f1": 0.2751659292035398,
+      "fpr": 0.08312281774445285,
+      "roc_auc": 0.9504310361988257,
+      "pr_auc": 0.19817482900154948
+    }
+  },
+  "latency": {
+    "autoencoder": {
+      "batch_size": 512,
+      "latency_ms_per_batch": 2.5720399997226195,
+      "latency_ms_per_flow": 0.005023515624458241
+    },
+    "winning_clustering_detector": {
+      "batch_size": 512,
+      "latency_ms_per_batch": 22.976460000063526,
+      "latency_ms_per_flow": 0.04487589843762407
+    },
+    "combined": {
+      "batch_size": 512,
+      "latency_ms_per_batch": 25.096819999998843,
+      "latency_ms_per_flow": 0.04901722656249774
+    }
+  },
+  "system": {
+    "communication": {
+      "upload_bytes": 24180000,
+      "download_bytes": 48360000,
+      "payload_total_bytes": 72540000,
+      "protocol_bytes": 0,
+      "total_bytes": 72540000,
+      "upload_mb": 24.18,
+      "download_mb": 48.36,
+      "payload_total_mb": 72.54,
+      "protocol_mb": 0.0,
+      "total_mb": 72.54,
+      "runs_included": [
+        "fedavg",
+        "fedprox",
+        "dp_sigma_0_8",
+        "dp_sigma_1_5"
+      ]
+    },
+    "training_time_seconds": {
+      "local_autoencoder_training_sum": 1667.3696990013123,
+      "local_evaluation_pipeline_wall": 1852.9652008000003,
+      "centralized_reference_training": 787.7261536121368,
+      "centralized_evaluation_pipeline_wall": 869.7850395000005,
+      "fedavg_wall": 1753.4975020885468,
+      "fedprox_wall": 3287.711537361145,
+      "dp_sigma_0_8_wall": 5459.298005104065,
+      "dp_sigma_1_5_wall": 5293.010225534439,
+      "iid_retraining_wall": 933.3898906707764
+    },
+    "privacy_budget": {
+      "per_client": {
+        "client_5": {
+          "epsilon": 1.179094755123053,
+          "delta": 3.4478954046450046e-07
+        },
+        "client_4": {
+          "epsilon": 1.179094755123053,
+          "delta": 3.4478954046450046e-07
+        },
+        "client_3": {
+          "epsilon": 1.179094755123053,
+          "delta": 3.4478954046450046e-07
+        },
+        "client_2": {
+          "epsilon": 1.179094755123053,
+          "delta": 3.4478954046450046e-07
+        },
+        "client_1": {
+          "epsilon": 1.179094755123053,
+          "delta": 3.4478954046450046e-07
+        }
+      },
+      "max_epsilon": 1.179094755123053,
+      "max_delta": 3.4478954046450046e-07,
+      "available": true
+    }
+  },
+  "comparisons": {
+    "clustering": {
+      "detectors": {
+        "kmeans": {
+          "precision": 0.36124361554724915,
+          "recall": 0.11048207488950108,
+          "f1": 0.15596822528626786,
+          "fpr": 0.050004827031375695,
+          "roc_auc": 0.7069095923684845,
+          "pr_auc": 0.4269237276922196,
+          "latency_ms_per_1k": 0.3822829755672462
+        },
+        "dbscan": {
+          "precision": 0.5467525199446662,
+          "recall": 0.5326029807727177,
+          "f1": 0.46903628481603493,
+          "fpr": 0.05000804505229284,
+          "roc_auc": 0.9084219368110247,
+          "pr_auc": 0.594910159173246,
+          "latency_ms_per_1k": 3.863902009931966
+        },
+        "hdbscan": {
+          "precision": 0.26777416087155353,
+          "recall": 0.029121124569616887,
+          "f1": 0.04985299000514165,
+          "fpr": 0.05000804505229284,
+          "roc_auc": 0.7223750393722181,
+          "pr_auc": 0.4090265294521004,
+          "latency_ms_per_1k": 5.211324615608636
+        }
+      },
+      "winner": "dbscan",
+      "justification": "Selected by highest macro validation F1, with PR-AUC as the tie-breaker; FPR is the final tie-break. Latency is reported but is not used to tune on test data."
+    },
+    "training_paradigm": {
+      "rows": {
+        "local_only": {
+          "precision": 0.5661531201865675,
+          "recall": 0.6590348073406316,
+          "f1": 0.5235814234476055,
+          "fpr": 0.08390399145478725,
+          "roc_auc": 0.8568158058101266,
+          "pr_auc": 0.5501477636434159,
+          "status": "available"
+        },
+        "centralized_reference": {
+          "precision": 0.5028292902388138,
+          "recall": 0.6528879905589917,
+          "f1": 0.5079447427516324,
+          "fpr": 0.07712358234092058,
+          "roc_auc": 0.8595152509179755,
+          "pr_auc": 0.5722419429922344,
+          "status": "available"
+        },
+        "federated": {
+          "precision": 0.5097102945452553,
+          "recall": 0.6633574772365485,
+          "f1": 0.5103261580786222,
+          "fpr": 0.08159023591696114,
+          "roc_auc": 0.8966094576202028,
+          "pr_auc": 0.5842343989167583,
+          "selected_strategy": "fedavg",
+          "status": "available"
+        }
+      },
+      "note": "All three paradigms use the same client-isolated test splits. The centralized reference pools Normal training rows and is an offline upper-bound reference."
+    },
+    "aggregation": {
+      "strategies": {
+        "fedavg": {
+          "precision": 0.5097102945452553,
+          "recall": 0.6633574772365485,
+          "f1": 0.5103261580786222,
+          "fpr": 0.08159023591696114,
+          "roc_auc": 0.8966094576202028,
+          "pr_auc": 0.5842343989167583,
+          "per_client_test": {
+            "client_1": {
+              "precision": 0.9455268861261766,
+              "recall": 0.9058145420363809,
+              "f1": 0.9252447877099688,
+              "fpr": 0.08128720836685438,
+              "roc_auc": 0.9612394770547312,
+              "pr_auc": 0.9701141682622844,
+              "tp": 87691,
+              "fp": 5052,
+              "tn": 57098,
+              "fn": 9118
+            },
+            "client_2": {
+              "precision": 0.9009869594514249,
+              "recall": 0.710266064649179,
+              "f1": 0.7943388808806185,
+              "fpr": 0.08038616251005631,
+              "roc_auc": 0.9215481984001122,
+              "pr_auc": 0.9128280269687793,
+              "tp": 45462,
+              "fp": 4996,
+              "tn": 57154,
+              "fn": 18545
+            },
+            "client_3": {
+              "precision": 0.13835286009648518,
+              "recall": 0.01770789688402761,
+              "f1": 0.031397235635666945,
+              "fpr": 0.08046661303298472,
+              "roc_auc": 0.7430384360192674,
+              "pr_auc": 0.5312424572409876,
+              "tp": 803,
+              "fp": 5001,
+              "tn": 57149,
+              "fn": 44544
+            },
+            "client_4": {
+              "precision": 0.4024785730831596,
+              "recall": 0.7595628415300546,
+              "f1": 0.5261564085093496,
+              "fpr": 0.08301018520008367,
+              "roc_auc": 0.9153804038892255,
+              "pr_auc": 0.35299487698280213,
+              "tp": 3475,
+              "fp": 5159,
+              "tn": 56990,
+              "fn": 1100
+            },
+            "client_5": {
+              "precision": 0.16120619396903016,
+              "recall": 0.9234360410831,
+              "f1": 0.27449347765750765,
+              "fpr": 0.08280101047482663,
+              "roc_auc": 0.9418407727376779,
+              "pr_auc": 0.1539924651289381,
+              "tp": 989,
+              "fp": 5146,
+              "tn": 57003,
+              "fn": 82
+            }
+          },
+          "final_global_val_mse": 9.713770484924316,
+          "convergence_std": 21.918780364153026,
+          "convergence_monotonic_fraction": 1.0,
+          "convergence_range": 120.1483922958374,
+          "status": "available"
+        },
+        "fedprox": {
+          "precision": 0.5341928177684361,
+          "recall": 0.6790012406466739,
+          "f1": 0.5256437818660616,
+          "fpr": 0.08001017868885854,
+          "roc_auc": 0.8712609435870118,
+          "pr_auc": 0.5543728043255172,
+          "per_client_test": {
+            "client_1": {
+              "precision": 0.9463425198982078,
+              "recall": 0.9027053269840614,
+              "f1": 0.9240090085327299,
+              "fpr": 0.07972646822204345,
+              "roc_auc": 0.9573990565078061,
+              "pr_auc": 0.9661908522040055,
+              "tp": 87390,
+              "fp": 4955,
+              "tn": 57195,
+              "fn": 9419
+            },
+            "client_2": {
+              "precision": 0.9100520314402746,
+              "recall": 0.770587591982127,
+              "f1": 0.8345332261748657,
+              "fpr": 0.07843925985518906,
+              "roc_auc": 0.9312643982360086,
+              "pr_auc": 0.9161688584867488,
+              "tp": 49323,
+              "fp": 4875,
+              "tn": 57275,
+              "fn": 14684
+            },
+            "client_3": {
+              "precision": 0.24367283950617283,
+              "recall": 0.03482038503098331,
+              "f1": 0.06093349026569163,
+              "fpr": 0.07885760257441674,
+              "roc_auc": 0.6779188666579818,
+              "pr_auc": 0.48203912503421154,
+              "tp": 1579,
+              "fp": 4901,
+              "tn": 57249,
+              "fn": 43768
+            },
+            "client_4": {
+              "precision": 0.40706515381916014,
+              "recall": 0.760655737704918,
+              "f1": 0.5303261200853399,
+              "fpr": 0.08156205248676568,
+              "roc_auc": 0.8640159014995427,
+              "pr_auc": 0.26746892960906493,
+              "tp": 3480,
+              "fp": 5069,
+              "tn": 57080,
+              "fn": 1095
+            },
+            "client_5": {
+              "precision": 0.16383154417836499,
+              "recall": 0.9262371615312792,
+              "f1": 0.27841706427168117,
+              "fpr": 0.08146551030587781,
+              "roc_auc": 0.925706495033719,
+              "pr_auc": 0.1399962562935549,
+              "tp": 992,
+              "fp": 5063,
+              "tn": 57086,
+              "fn": 79
+            }
+          },
+          "final_global_val_mse": 10.291952514648438,
+          "convergence_std": 21.76781055509062,
+          "convergence_monotonic_fraction": 0.9655172413793104,
+          "convergence_range": 118.24276275634764,
+          "status": "available"
+        }
+      },
+      "trajectories": {
+        "fedavg": [
+          129.8621627807617,
+          46.12667541503906,
+          29.54280319213867,
+          24.42164726257324,
+          21.13093490600586,
+          18.773858261108398,
+          17.076589584350586,
+          15.95074634552002,
+          15.291874504089355,
+          14.508063507080077,
+          13.894426536560058,
+          13.349441528320312,
+          12.837199020385743,
+          12.554121589660644,
+          12.33101692199707,
+          12.146028518676758,
+          12.02933464050293,
+          11.701341819763183,
+          11.55369300842285,
+          11.276899147033692,
+          11.050612640380859,
+          10.79489345550537,
+          10.671231460571288,
+          10.417608642578125,
+          10.350321006774902,
+          10.2374849319458,
+          10.166502571105957,
+          9.998309326171874,
+          9.955197143554688,
+          9.713770484924316
+        ],
+        "fedprox": [
+          128.5347152709961,
+          48.86404571533203,
+          30.046072006225586,
+          24.924501037597658,
+          20.93406753540039,
+          18.17133674621582,
+          16.98577117919922,
+          16.08915901184082,
+          15.401434135437011,
+          14.83726634979248,
+          14.325349426269531,
+          13.732550621032715,
+          13.24516429901123,
+          12.83658676147461,
+          12.281476402282715,
+          11.963934326171875,
+          11.952243995666503,
+          11.705508041381837,
+          11.552423858642578,
+          11.342911720275879,
+          11.205932998657227,
+          11.100046730041504,
+          10.741024398803711,
+          10.914265632629395,
+          10.758602905273438,
+          10.580031967163086,
+          10.538259696960449,
+          10.518811988830567,
+          10.388443183898925,
+          10.291952514648438
+        ]
+      }
+    },
+    "privacy_utility": {
+      "rows": {
+        "dp_sigma_0_8": {
+          "precision": 0.575098132374173,
+          "recall": 0.556867729152689,
+          "f1": 0.5107176452116049,
+          "fpr": 0.09032722225298047,
+          "roc_auc": 0.8944616363191802,
+          "pr_auc": 0.5903703889854853,
+          "per_client_test": {
+            "client_1": {
+              "precision": 0.939886086248983,
+              "recall": 0.8948961356898636,
+              "f1": 0.9168395208059942,
+              "fpr": 0.08915526950925182,
+              "roc_auc": 0.9567109065734074,
+              "pr_auc": 0.9569764446160287,
+              "tp": 86634,
+              "fp": 5541,
+              "tn": 56609,
+              "fn": 10175
+            },
+            "client_2": {
+              "precision": 0.8746367027484724,
+              "recall": 0.5971065664692924,
+              "f1": 0.7097043749535765,
+              "fpr": 0.08814159292035398,
+              "roc_auc": 0.8585491354582206,
+              "pr_auc": 0.8267693272219434,
+              "tp": 38219,
+              "fp": 5478,
+              "tn": 56672,
+              "fn": 25788
+            },
+            "client_3": {
+              "precision": 0.5984641883163485,
+              "recall": 0.18389309105343243,
+              "f1": 0.28133803410873637,
+              "fpr": 0.09002413515687852,
+              "roc_auc": 0.8088291575744316,
+              "pr_auc": 0.6273735120537485,
+              "tp": 8339,
+              "fp": 5595,
+              "tn": 56555,
+              "fn": 37008
+            },
+            "client_4": {
+              "precision": 0.4380222156689276,
+              "recall": 0.9739890710382514,
+              "f1": 0.6042853268239762,
+              "fpr": 0.09198860802265524,
+              "roc_auc": 0.9632826135181739,
+              "pr_auc": 0.47510559653624124,
+              "tp": 4456,
+              "fp": 5717,
+              "tn": 56432,
+              "fn": 119
+            },
+            "client_5": {
+              "precision": 0.02448146888813329,
+              "recall": 0.13445378151260504,
+              "f1": 0.041420969365741404,
+              "fpr": 0.09232650565576277,
+              "roc_auc": 0.8849363684716675,
+              "pr_auc": 0.06562706449946472,
+              "tp": 144,
+              "fp": 5738,
+              "tn": 56411,
+              "fn": 927
+            }
+          },
+          "epsilon": 3.5962564538748105,
+          "delta": 3.4478954046450046e-07,
+          "privacy_per_client": {
+            "client_5": {
+              "epsilon": 3.5962564538748105,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_2": {
+              "epsilon": 3.5962564538748105,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_4": {
+              "epsilon": 3.5962564538748105,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_1": {
+              "epsilon": 3.5962564538748105,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_3": {
+              "epsilon": 3.5962564538748105,
+              "delta": 3.4478954046450046e-07
+            }
+          },
+          "status": "available",
+          "f1_degradation": 0.014926136654456745,
+          "fpr_change": 0.010317043564121928
+        },
+        "dp_sigma_1_5": {
+          "precision": 0.6215922261670647,
+          "recall": 0.7268838415848006,
+          "f1": 0.5720395452191567,
+          "fpr": 0.09090968253738739,
+          "roc_auc": 0.9103829739071226,
+          "pr_auc": 0.593020550877242,
+          "per_client_test": {
+            "client_1": {
+              "precision": 0.9382512633941901,
+              "recall": 0.8764371081201128,
+              "f1": 0.9062913907284769,
+              "fpr": 0.08984714400643604,
+              "roc_auc": 0.9501791117553905,
+              "pr_auc": 0.9411118240137554,
+              "tp": 84847,
+              "fp": 5584,
+              "tn": 56566,
+              "fn": 11962
+            },
+            "client_2": {
+              "precision": 0.8515296621441872,
+              "recall": 0.5000859281016139,
+              "f1": 0.6301170310146953,
+              "fpr": 0.089798873692679,
+              "roc_auc": 0.8757264456480846,
+              "pr_auc": 0.8170178643641315,
+              "tp": 32009,
+              "fp": 5581,
+              "tn": 56569,
+              "fn": 31998
+            },
+            "client_3": {
+              "precision": 0.7286371919056296,
+              "recall": 0.3350828059188039,
+              "f1": 0.45905650972039697,
+              "fpr": 0.09105390185036202,
+              "roc_auc": 0.828435529613508,
+              "pr_auc": 0.6683367899296818,
+              "tp": 15195,
+              "fp": 5659,
+              "tn": 56491,
+              "fn": 30152
+            },
+            "client_4": {
+              "precision": 0.4388702350385147,
+              "recall": 0.9713661202185793,
+              "f1": 0.6045847221277464,
+              "fpr": 0.09142544530080934,
+              "roc_auc": 0.9529825792360279,
+              "pr_auc": 0.4079275959971416,
+              "tp": 4444,
+              "fp": 5682,
+              "tn": 56467,
+              "fn": 131
+            },
+            "client_5": {
+              "precision": 0.15067277835280202,
+              "recall": 0.9514472455648926,
+              "f1": 0.2601480725044677,
+              "fpr": 0.09242304783665063,
+              "roc_auc": 0.9445912032826025,
+              "pr_auc": 0.13070868008150002,
+              "tp": 1019,
+              "fp": 5744,
+              "tn": 56405,
+              "fn": 52
+            }
+          },
+          "epsilon": 1.179094755123053,
+          "delta": 3.4478954046450046e-07,
+          "privacy_per_client": {
+            "client_5": {
+              "epsilon": 1.179094755123053,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_4": {
+              "epsilon": 1.179094755123053,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_3": {
+              "epsilon": 1.179094755123053,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_2": {
+              "epsilon": 1.179094755123053,
+              "delta": 3.4478954046450046e-07
+            },
+            "client_1": {
+              "epsilon": 1.179094755123053,
+              "delta": 3.4478954046450046e-07
+            }
+          },
+          "status": "available",
+          "f1_degradation": -0.04639576335309503,
+          "fpr_change": 0.01089950384852885
+        },
+        "no_dp": {
+          "precision": 0.5341928177684361,
+          "recall": 0.6790012406466739,
+          "f1": 0.5256437818660616,
+          "fpr": 0.08001017868885854,
+          "roc_auc": 0.8712609435870118,
+          "pr_auc": 0.5543728043255172,
+          "per_client_test": {
+            "client_1": {
+              "precision": 0.9463425198982078,
+              "recall": 0.9027053269840614,
+              "f1": 0.9240090085327299,
+              "fpr": 0.07972646822204345,
+              "roc_auc": 0.9573990565078061,
+              "pr_auc": 0.9661908522040055,
+              "tp": 87390,
+              "fp": 4955,
+              "tn": 57195,
+              "fn": 9419
+            },
+            "client_2": {
+              "precision": 0.9100520314402746,
+              "recall": 0.770587591982127,
+              "f1": 0.8345332261748657,
+              "fpr": 0.07843925985518906,
+              "roc_auc": 0.9312643982360086,
+              "pr_auc": 0.9161688584867488,
+              "tp": 49323,
+              "fp": 4875,
+              "tn": 57275,
+              "fn": 14684
+            },
+            "client_3": {
+              "precision": 0.24367283950617283,
+              "recall": 0.03482038503098331,
+              "f1": 0.06093349026569163,
+              "fpr": 0.07885760257441674,
+              "roc_auc": 0.6779188666579818,
+              "pr_auc": 0.48203912503421154,
+              "tp": 1579,
+              "fp": 4901,
+              "tn": 57249,
+              "fn": 43768
+            },
+            "client_4": {
+              "precision": 0.40706515381916014,
+              "recall": 0.760655737704918,
+              "f1": 0.5303261200853399,
+              "fpr": 0.08156205248676568,
+              "roc_auc": 0.8640159014995427,
+              "pr_auc": 0.26746892960906493,
+              "tp": 3480,
+              "fp": 5069,
+              "tn": 57080,
+              "fn": 1095
+            },
+            "client_5": {
+              "precision": 0.16383154417836499,
+              "recall": 0.9262371615312792,
+              "f1": 0.27841706427168117,
+              "fpr": 0.08146551030587781,
+              "roc_auc": 0.925706495033719,
+              "pr_auc": 0.1399962562935549,
+              "tp": 992,
+              "fp": 5063,
+              "tn": 57086,
+              "fn": 79
+            }
+          },
+          "strategy": "fedprox",
+          "epsilon": null,
+          "delta": null,
+          "status": "available_no_dp"
+        }
+      },
+      "note": "DP epsilon/delta values are emitted only from the persistent per-client Opacus RDP accountants; unavailable runs are not assigned estimated privacy budgets."
+    },
+    "distribution_sensitivity": {
+      "rows": {
+        "non_iid": {
+          "precision": 0.5661531201865675,
+          "recall": 0.6590348073406316,
+          "f1": 0.5235814234476055,
+          "fpr": 0.08390399145478725,
+          "roc_auc": 0.8568158058101266,
+          "pr_auc": 0.5501477636434159,
+          "val_mse": 12.767112630732099,
+          "status": "available"
+        },
+        "iid": {
+          "precision": 0.5164469614814488,
+          "recall": 0.6300520265107756,
+          "f1": 0.49630495369177724,
+          "fpr": 0.08150655701729034,
+          "roc_auc": 0.8728728107805793,
+          "pr_auc": 0.5531775082029591,
+          "val_mse": 12.895888505791163,
+          "status": "available"
+        }
+      },
+      "delta_iid_minus_non_iid": {
+        "precision": -0.04970615870511874,
+        "recall": -0.028982780829855948,
+        "f1": -0.02727646975582826,
+        "fpr": -0.0023974344374969037,
+        "roc_auc": 0.016057004970452704,
+        "pr_auc": 0.0030297445595431904
+      },
+      "note": "IID partitions are shuffled from the pooled Normal train-only population without replacement. Original client validation and test splits are unchanged."
+    }
+  },
+  "notes": [
+    "Test labels and attack_category are read only after each prediction function has returned; test data never calibrates thresholds or selects detectors.",
+    "Each local scaler and local clustering detector remains client-side; only Autoencoder weights are federated.",
+    "The centralized reference pools the already client-scaled Normal train arrays. This is an offline benchmark over the Phase-2 client-scaled representation, not a production global-scaler deployment.",
+    "The --reference-fl engine is a deterministic in-process algorithmic reference for smoke testing; production Flower runs should use the default Flower engine."
+  ]
+}

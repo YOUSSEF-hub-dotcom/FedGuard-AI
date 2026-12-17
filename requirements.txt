@@ -1,0 +1,30 @@
+# Python 3.10 - 3.11 recommended.
+# NOTE: Phases 0-2 only need numpy/pandas/pyarrow/scikit-learn/joblib/pytest.
+# The torch/flwr/opacus/fastapi/streamlit pins are for later phases.
+# For Flower simulation install extras separately: pip install "flwr[simulation]==1.13.1"
+
+# --- Data / classical ML ---
+numpy==1.26.4
+pandas==2.2.3
+pyarrow==18.1.0
+scikit-learn==1.5.2   # >=1.3 ships sklearn.cluster.HDBSCAN natively (no C++ build)
+scipy>=1.11           # cKDTree for DBSCAN/HDBSCAN inference
+joblib==1.4.2
+
+# --- Deep learning / federated / privacy ---
+torch==2.5.1
+flwr==1.13.1          # strategies, NumPyClient, in-process simulation engine
+# Optional Ray-backed engine (`--engine ray`, Python 3.10-3.11): pip install "flwr[simulation]==1.13.1"
+opacus==1.5.2
+cryptography>=42.0.4,<43.0.0   # TLS cert generation (privacy/encryption.py); same range flwr 1.13.1 pins
+
+# --- Serving / dashboard ---
+fastapi==0.115.6
+pydantic>=2.7,<3
+httpx==0.28.1
+uvicorn==0.34.0
+streamlit==1.41.1
+plotly==5.24.1
+
+# --- Testing ---
+pytest==8.3.4

@@ -1,0 +1,20 @@
+{
+  "client_id": "centralized_reference",
+  "version": "1.0.0",
+  "model_path": "autoencoder.pt",
+  "n_features": 63,
+  "latent_dim": 12,
+  "score": "reconstruction_mse",
+  "tau_rec": 39.699741172790496,
+  "tau_rec_percentile": 95.0,
+  "cluster_detector": "dbscan",
+  "cluster_detector_file": "dbscan.joblib",
+  "cluster_threshold": 0.26736410856246945,
+  "severity_rules": {
+    "HIGH": "reconstruction_error > tau_rec AND cluster_anomaly",
+    "MEDIUM": "reconstruction_error > tau_rec XOR cluster_anomaly",
+    "NORMAL": "neither"
+  },
+  "dtype": "float32",
+  "benchmark": "pooled_normal_upper_bound"
+}
