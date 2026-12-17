@@ -138,13 +138,67 @@ def test_train_is_normal_only(pipeline):
         assert (tr[config.ATTACK_CAT_COL] == config.NORMAL).all()
 
 
-def test_val_test_contain_mix_with_only_assigned_family(pipeline):
-    for c, fam in config.CLIENT_ATTACKS.items():
+def test_val_test_contain_all_attack_families_by_default(pipeline):
+    families = {f for f in config.CLASS_ORDER if f != config.NORMAL}
+    for c in CLIENTS:
         for s in ("val", "test"):
             df = _load(pipeline, c, s)
             assert set(df[config.Y_COL]) == {0, 1}
-            assert set(df[config.ATTACK_CAT_COL]) == {config.NORMAL, fam}
+            assert set(df[config.ATTACK_CAT_COL]) == {config.NORMAL} | families
             assert ((df[config.Y_COL] == 1) == (df[config.ATTACK_CAT_COL] != config.NORMAL)).all()
+
+
+def test_legacy_single_family_mode_still_available(cleaned):
+    parts = partition_clients(cleaned, seed=7, normal_mode="iid", attack_mode="single_family")
+    for c, fam in config.CLIENT_ATTACKS.items():
+        for s in ("val", "test"):
+            assert set(parts[c][s][config.ATTACK_CAT_COL]) == {config.NORMAL, fam}
+
+
+def test_all_families_attack_prevalence_is_similar_across_clients(cleaned):
+    parts = partition_clients(cleaned, seed=7)
+    ratios = [parts[c]["test"][config.Y_COL].mean() for c in CLIENTS]
+    assert max(ratios) - min(ratios) < 0.02
+
+
+def test_every_attack_row_assigned_to_exactly_one_client_split(cleaned):
+    parts = partition_clients(cleaned, seed=7)
+    ids = np.concatenate([parts[c][s].loc[parts[c][s][config.Y_COL] == 1, config.ROW_ID_COL].to_numpy()
+                          for c in CLIENTS for s in ("val", "test")])
+    expected = cleaned.loc[cleaned[config.LABEL_COL] != config.NORMAL, config.ROW_ID_COL].to_numpy()
+    assert len(ids) == len(np.unique(ids)) and set(ids) == set(expected)
+
+
+def test_contiguous_mode_gives_each_client_a_disjoint_row_id_block(cleaned):
+    parts = partition_clients(cleaned, seed=7, normal_mode="contiguous")
+    spans = []
+    for c in CLIENTS:
+        ids = np.concatenate([parts[c][s].loc[parts[c][s][config.Y_COL] == 0, config.ROW_ID_COL].to_numpy()
+                              for s in SPLITS])
+        spans.append((ids.min(), ids.max()))
+    for (_, hi), (lo, _) in zip(spans, spans[1:]):
+        assert hi < lo, "Normal row_id blocks of consecutive clients overlap"
+
+
+def test_iid_mode_interleaves_row_ids(cleaned):
+    parts = partition_clients(cleaned, seed=7, normal_mode="iid")
+    spans = []
+    for c in CLIENTS:
+        ids = parts[c]["train"][config.ROW_ID_COL].to_numpy()
+        spans.append((ids.min(), ids.max()))
+    assert spans[0][1] > spans[1][0], "iid chunks should overlap in row_id space"
+
+
+@pytest.mark.parametrize("kwargs", [{"normal_mode": "bogus"}, {"attack_mode": "bogus"}])
+def test_invalid_partition_mode_rejected(cleaned, kwargs):
+    with pytest.raises(ValueError):
+        partition_clients(cleaned, seed=7, **kwargs)
+
+
+def test_partition_config_recorded(pipeline):
+    rec = json.loads((pipeline["clients"] / config.PARTITION_CONFIG_NAME).read_text())
+    assert rec["normal_mode"] == config.NORMAL_PARTITION_MODE
+    assert rec["attack_mode"] == config.ATTACK_PARTITION_MODE
 
 
 def test_normal_partitions_equal_and_split_ratios(pipeline):
@@ -161,7 +215,8 @@ def test_attacks_split_half_half(pipeline):
     for c in CLIENTS:
         a_val = (_load(pipeline, c, "val")[config.Y_COL] == 1).sum()
         a_test = (_load(pipeline, c, "test")[config.Y_COL] == 1).sum()
-        assert abs(int(a_val) - int(a_test)) <= 1
+        # each attack family is halved separately and rounds by at most 1 row
+        assert abs(int(a_val) - int(a_test)) <= len(config.CLASS_ORDER) - 1
 
 
 def test_scaled_matrices_finite_and_float32(pipeline, schema):

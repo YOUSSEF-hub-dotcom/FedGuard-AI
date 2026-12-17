@@ -79,7 +79,16 @@ The pipeline produces:
 - `data/processed/cleaning_report.json`
 - `data/clients/client_1/` through `client_5/`, each with `train.parquet`, `val.parquet`, `test.parquet`, `scaler.joblib` and `stats.json`
 
-Each client's `train` split is Normal-only. Client scalers are fitted on that client's training data only. The five client partitions retain their different attack-family profiles.
+Each client's `train` split is Normal-only. Client scalers are fitted on that client's training data only.
+
+Two switches in `config.py` (or the CLI flags `--normal-mode` / `--attack-mode`) control how realistic the federation is:
+
+| Switch | Default | Meaning |
+|---|---|---|
+| `NORMAL_PARTITION_MODE` | `contiguous` | Normal rows are cut into contiguous `row_id` blocks (different source days per client => real covariate shift). `iid` shuffles them (legacy; the federation is then IID by construction because train is Normal-only). |
+| `ATTACK_PARTITION_MODE` | `all_families` | Every attack family is spread over all clients, so each client's val/test contains all families. `single_family` restores the legacy one-family-per-client layout. |
+
+The modes used are recorded in `data/clients/partition_config.json`. Re-run `python -m preprocessing.run_pipeline --stage partition` after changing them; all downstream artifacts (models, FL, evaluation) must then be regenerated.
 
 ---
 

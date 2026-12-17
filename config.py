@@ -75,6 +75,23 @@ CLIENT_ATTACKS: Final[Dict[str, str]] = {
 }
 
 # Per-client split of that client's *Normal* rows (must sum to 1.0):
+# --- Partitioning realism switches (see preprocessing/partitioning.py) ---------------------
+# NORMAL_PARTITION_MODE
+#   "iid"        : Normal rows shuffled into equal random chunks. Train is Normal-only, so the
+#                  federation is statistically IID by construction (legacy; ablation only).
+#   "contiguous" : Normal rows sorted by row_id and cut into contiguous blocks. row_id follows the
+#                  sorted source-file order, so each client holds a different slice of the capture
+#                  => genuine covariate shift between clients.
+# ATTACK_PARTITION_MODE
+#   "single_family": client i sees only CLIENT_ATTACKS[client_i] in val/test (legacy).
+#   "all_families" : every attack family is spread evenly over all clients, so every client's
+#                    val/test contains ALL families (tests generalisation to unseen attacks and
+#                    gives every client the same attack prevalence).
+NORMAL_PARTITION_MODE: Final[str] = "contiguous"
+ATTACK_PARTITION_MODE: Final[str] = "all_families"
+NORMAL_PARTITION_MODES: Final[tuple] = ("iid", "contiguous")
+ATTACK_PARTITION_MODES: Final[tuple] = ("single_family", "all_families")
+PARTITION_CONFIG_NAME: Final[str] = "partition_config.json"
 TRAIN_NORMAL_FRAC: Final[float] = 0.70
 VAL_NORMAL_FRAC: Final[float] = 0.15
 TEST_NORMAL_FRAC: Final[float] = 0.15
