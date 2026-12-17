@@ -1,0 +1,26 @@
+# Phase 0 - normalise line endings so generated reports/JSON (written with CRLF on
+# Windows) stop showing up as thousands of "modified" lines, and patches apply cleanly.
+* text=auto eol=lf
+
+# Explicit text types
+*.py    text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.txt   text eol=lf
+*.ini   text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.toml  text eol=lf
+
+# Windows-only scripts keep CRLF
+*.ps1   text eol=crlf
+*.bat   text eol=crlf
+
+# Binary artefacts - never touch
+*.parquet binary
+*.pt      binary
+*.joblib  binary
+*.npz     binary
+*.pptx    binary
+*.png     binary
+*.jpg     binary
