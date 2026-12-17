@@ -107,7 +107,13 @@ SCALER_NAME: Final[str] = "robust"        # "robust" | "minmax"
 # Default 100.0 -> [-100, 100]: tames the tail but keeps a strong anomaly signal.
 # NOTE: clip is idempotent; models/data.py re-applies it at load time, so client parquets
 # written before this change are protected without re-running preprocessing.
-SCALED_CLIP: Final[Optional[float]] = 100.0
+# Signed log1p BEFORE the RobustScaler (scaler becomes a Pipeline stored in scaler.joblib, so every
+# consumer that calls ``scaler.transform`` gets it automatically). CICIDS2017 features are extremely
+# heavy-tailed (max raw ~2e9): without it ~4.7 % of Normal and ~9 % of attack cells hit the old
+# clip=100 bound and the autoencoder MSE is dominated by those saturated cells.
+LOG1P_TRANSFORM: Final[bool] = True
+# After log1p+robust the train max is ~47 and the 99.9th percentile ~18, so 20 clips ~0 % of cells.
+SCALED_CLIP: Final[Optional[float]] = 20.0
 FEATURE_DTYPE: Final[str] = "float32"
 
 # Smoke-test sampling keeps at least this many rows per class.

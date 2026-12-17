@@ -23,7 +23,8 @@ import pandas as pd  # noqa: E402
 import config  # noqa: E402
 from preprocessing.cleaning import run_cleaning  # noqa: E402
 from preprocessing.partitioning import partition_clients, write_partition_report  # noqa: E402
-from preprocessing.scaling import compute_client_stats, save_client_artifacts, scale_client_splits  # noqa: E402
+from preprocessing.scaling import (compute_client_stats, save_client_artifacts, scale_client_splits,  # noqa: E402
+                                   scaler_label)
 
 logger = logging.getLogger("fedguard.pipeline")
 
@@ -42,13 +43,14 @@ def run_partitioning(processed_dir: Path, clients_dir: Path, seed: int,
     for client, splits in parts.items():
         scaled, scaler = scale_client_splits(splits, feats)
         family = config.CLIENT_ATTACKS[client] if attack_mode == "single_family" else "ALL"
-        stats = compute_client_stats(client, family, scaled, feats, config.SCALER_NAME)
+        stats = compute_client_stats(client, family, scaled, feats, scaler_label())
         save_client_artifacts(clients_dir / client, scaled, scaler, stats)
         all_stats.append(stats)
         logger.info("Saved %s -> %s", client, clients_dir / client)
     write_partition_report(all_stats, clients_dir / config.PARTITION_REPORT_NAME, normal_mode, attack_mode)
     (clients_dir / config.PARTITION_CONFIG_NAME).write_text(
-        json.dumps({"normal_mode": normal_mode, "attack_mode": attack_mode, "seed": seed}, indent=2) + "\n")
+        json.dumps({"normal_mode": normal_mode, "attack_mode": attack_mode, "seed": seed,
+                    "scaler": scaler_label(), "scaled_clip": config.SCALED_CLIP}, indent=2) + "\n")
     return all_stats
 
 

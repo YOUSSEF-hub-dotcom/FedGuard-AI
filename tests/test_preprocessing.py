@@ -19,6 +19,7 @@ import config
 from preprocessing.cleaning import normalize_label
 from preprocessing.partitioning import partition_clients
 from preprocessing.run_pipeline import run_all
+from preprocessing.scaling import build_scaler, signed_expm1, signed_log1p
 
 CLIENTS = list(config.CLIENT_ATTACKS)
 SPLITS = ("train", "val", "test")
@@ -236,20 +237,58 @@ def test_identical_feature_order_across_clients(pipeline, schema):
             assert cols == [config.ROW_ID_COL] + schema["features"] + [config.Y_COL, config.ATTACK_CAT_COL]
 
 
+def _robust_step(scaler):
+    """The RobustScaler inside the (optional) log1p pipeline."""
+    return scaler.named_steps["scale"] if hasattr(scaler, "named_steps") else scaler
+
+
 def test_scaler_fit_on_local_train_only(pipeline, cleaned, schema):
-    """Anti-leakage: scaler.center_ must equal the median of the client's RAW train rows."""
+    """Anti-leakage: scaler.center_ must equal the median of the client's (log-transformed) RAW train rows."""
     feats = schema["features"]
     raw = cleaned.set_index(config.ROW_ID_COL)[feats]
     centers = []
     for c in CLIENTS:
         scaler = joblib.load(pipeline["clients"] / c / "scaler.joblib")
         ids = _load(pipeline, c, "train")[config.ROW_ID_COL]
-        expected = np.median(raw.loc[ids].to_numpy(np.float64), axis=0)
-        np.testing.assert_allclose(scaler.center_, expected, rtol=1e-9)
-        centers.append(scaler.center_)
+        x = raw.loc[ids].to_numpy(np.float64)
+        if config.LOG1P_TRANSFORM:
+            x = signed_log1p(x)
+        np.testing.assert_allclose(_robust_step(scaler).center_, np.median(x, axis=0), rtol=1e-9)
+        centers.append(_robust_step(scaler).center_)
         # Median of scaled train is 0 by construction; val/test are NOT re-centred.
         assert np.abs(np.median(_load(pipeline, c, "train")[feats].to_numpy(), axis=0)).max() < 1e-4
     assert not np.allclose(centers[0], centers[1]), "clients share identical scalers"
+
+
+def test_stored_scaler_reproduces_saved_features(pipeline, cleaned, schema):
+    """Inference path (raw -> scaler.transform -> clip) must equal what training saw on disk."""
+    feats = schema["features"]
+    raw = cleaned.set_index(config.ROW_ID_COL)[feats]
+    for c in CLIENTS:
+        scaler = joblib.load(pipeline["clients"] / c / "scaler.joblib")
+        val = _load(pipeline, c, "val").head(200)
+        X = scaler.transform(raw.loc[val[config.ROW_ID_COL]].to_numpy(np.float64))
+        X = np.clip(X, -config.SCALED_CLIP, config.SCALED_CLIP).astype(np.float32)
+        np.testing.assert_allclose(X, val[feats].to_numpy(), rtol=1e-5, atol=1e-5)
+
+
+def test_signed_log1p_roundtrip_and_sign():
+    x = np.array([[-1e9, -3.0, 0.0, 2.5, 7e8]])
+    np.testing.assert_allclose(signed_expm1(signed_log1p(x)), x, rtol=1e-9)
+    assert (np.sign(signed_log1p(x)) == np.sign(x)).all()
+
+
+def test_build_scaler_log1p_switch():
+    assert hasattr(build_scaler("robust", log1p=True), "named_steps")
+    assert not hasattr(build_scaler("robust", log1p=False), "named_steps")
+
+
+def test_log1p_scaling_keeps_heavy_tails_below_clip():
+    rng = np.random.default_rng(0)
+    x = rng.lognormal(mean=3, sigma=6, size=(5000, 4))           # tails far beyond 1e6
+    plain = build_scaler("robust", log1p=False).fit_transform(x)
+    logged = build_scaler("robust", log1p=True).fit_transform(x)
+    assert np.abs(plain).max() > 100 and np.abs(logged).max() < config.SCALED_CLIP
 
 
 def test_artifacts_exist(pipeline):

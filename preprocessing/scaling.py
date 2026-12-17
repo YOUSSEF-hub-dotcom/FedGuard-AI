@@ -1,7 +1,9 @@
 """Phase 2b - leak-free *local* scaling.
 
 Each client fits its own scaler exclusively on its local train features and only
-applies ``transform`` to its val/test features.
+applies ``transform`` to its val/test features. With ``config.LOG1P_TRANSFORM`` the scaler is a
+``Pipeline(signed log1p -> RobustScaler)``: the log compresses CICIDS2017's heavy tails so that the
+robust scaling no longer produces values in the 1e6-1e8 range that must then be clipped away.
 """
 from __future__ import annotations
 
@@ -14,7 +16,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator
-from sklearn.preprocessing import MinMaxScaler, RobustScaler
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, RobustScaler
 
 import config
 from preprocessing.partitioning import Splits
@@ -22,13 +25,37 @@ from preprocessing.partitioning import Splits
 logger = logging.getLogger(__name__)
 
 
-def build_scaler(name: str = config.SCALER_NAME) -> BaseEstimator:
-    """Instantiate a fresh, unfitted scaler (``robust`` or ``minmax``)."""
+def signed_log1p(x):
+    """``sign(x) * log1p(|x|)`` - monotone, defined for the few negative CICFlowMeter features."""
+    x = np.asarray(x, dtype=np.float64)
+    return np.sign(x) * np.log1p(np.abs(x))
+
+
+def signed_expm1(x):
+    """Exact inverse of :func:`signed_log1p`."""
+    x = np.asarray(x, dtype=np.float64)
+    return np.sign(x) * np.expm1(np.abs(x))
+
+
+def build_scaler(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRANSFORM) -> BaseEstimator:
+    """Instantiate a fresh, unfitted scaler (``robust`` or ``minmax``), optionally behind a signed log1p."""
     if name == "robust":
-        return RobustScaler()
-    if name == "minmax":
-        return MinMaxScaler()
-    raise ValueError(f"Unknown scaler '{name}'")
+        base: BaseEstimator = RobustScaler()
+    elif name == "minmax":
+        base = MinMaxScaler()
+    else:
+        raise ValueError(f"Unknown scaler '{name}'")
+    if not log1p:
+        return base
+    return Pipeline([
+        ("log1p", FunctionTransformer(signed_log1p, inverse_func=signed_expm1, validate=False)),
+        ("scale", base),
+    ])
+
+
+def scaler_label(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRANSFORM) -> str:
+    """Human-readable scaler description stored in ``stats.json``."""
+    return f"log1p+{name}" if log1p else name
 
 
 def scale_client_splits(

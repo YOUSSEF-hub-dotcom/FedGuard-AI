@@ -27,15 +27,15 @@ DETECTORS = [KMeansAnomalyDetector, DBSCANAnomalyDetector, HDBSCANAnomalyDetecto
 # --------------------------------------------------------------------------- #
 # Config / data contracts
 # --------------------------------------------------------------------------- #
-def test_scaled_clip_default_is_100():
-    assert config.SCALED_CLIP == 100.0
+def test_scaled_clip_default_is_20():
+    assert config.SCALED_CLIP == 20.0
 
 
 def test_loader_drops_metadata_and_clips(synth):
     d = ClientData("client_1", synth.clients_dir, synth.schema_path)
     X, y = d.load("val")                                  # fixture planted a 5e8 value
     assert X.shape[1] == synth.n_features == 63 and X.dtype == np.float32
-    assert X.max() <= 100.0 and X.min() >= -100.0
+    assert X.max() <= config.SCALED_CLIP and X.min() >= -config.SCALED_CLIP
     assert y.dtype == np.int8 and set(np.unique(y)) == {0, 1}
     assert (d.load("train")[1] == 0).all()
 
