@@ -21,3 +21,6 @@ data/clients/*
 privacy/certs/
 privacy/artifacts/*
 !privacy/artifacts/.gitkeep
+
+# Multi-seed raw run outputs (models, histories); only the aggregated report is tracked
+evaluation/runs/
