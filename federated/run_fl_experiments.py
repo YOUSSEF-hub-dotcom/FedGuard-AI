@@ -59,6 +59,7 @@ def attach_detector(model: NetworkAutoencoder, data: ClientData, detector: Optio
     chosen = detector or select_best_detector(val_res)
     scorer = HybridAnomalyScorer(model, dets[chosen], 0.0, str(device), data.name)
     scorer.calibrate_tau(Xv_n)
+    scorer.calibrate_target_fpr(Xv_n, config.TARGET_FPR)
     return {"detector": chosen, "tau_rec": scorer.tau_rec, "val_mse_normal": evaluate_mse(model, Xv_n, device),
             "test_mse_normal": evaluate_mse(model, X_te[y_te == 0], device),
             "val": scorer.evaluate(X_val, y_val), "test": scorer.evaluate(X_te, y_te)}

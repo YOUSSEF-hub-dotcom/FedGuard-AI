@@ -16,13 +16,22 @@ from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (average_precision_score, confusion_matrix,
-                             precision_recall_fscore_support, roc_auc_score)
+                             precision_recall_fscore_support, roc_auc_score, roc_curve)
 
 import config
 
 ATTACK_FAMILIES: tuple[str, ...] = ("DoS", "DDoS", "PortScan", "Brute Force", "Web Attacks")
-RATE_METRICS: tuple[str, ...] = ("precision", "recall", "f1", "fpr", "roc_auc", "pr_auc")
+RATE_METRICS: tuple[str, ...] = ("precision", "recall", "f1", "fpr", "roc_auc", "pr_auc",
+                                 "pr_auc_lift", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr")
 COUNT_METRICS: tuple[str, ...] = ("tp", "fp", "tn", "fn")
+
+
+def tpr_at_fpr(y_true: np.ndarray, scores: np.ndarray, target_fpr: float) -> float:
+    """Highest TPR reachable with FPR <= ``target_fpr`` (conservative, no interpolation); nan if one class."""
+    if len(np.unique(y_true)) < 2:
+        return float("nan")
+    fpr, tpr, _ = roc_curve(y_true, scores)
+    return float(tpr[np.searchsorted(fpr, target_fpr, side="right") - 1])
 
 
 def detection_metrics(y_true: Sequence[int], scores: Sequence[float],
@@ -57,6 +66,14 @@ def detection_metrics(y_true: Sequence[int], scores: Sequence[float],
         "fpr": float(fp / (fp + tn)) if (fp + tn) else 0.0,
         "roc_auc": float(roc_auc_score(y, s)) if two_classes else float("nan"),
         "pr_auc": float(average_precision_score(y, s)) if two_classes else float("nan"),
+        # Prevalence-aware companions: PR-AUC of a random scorer equals the attack prevalence, so the
+        # normalised lift (0 = random, 1 = perfect) is comparable across clients/slices; TPR@FPR does not
+        # depend on prevalence at all.
+        "prevalence": float(y.mean()),
+        "pr_auc_lift": (float((average_precision_score(y, s) - y.mean()) / (1.0 - y.mean()))
+                        if two_classes else float("nan")),
+        "tpr_at_1pct_fpr": tpr_at_fpr(y, s, 0.01),
+        "tpr_at_5pct_fpr": tpr_at_fpr(y, s, 0.05),
         "tp": int(tp), "fp": int(fp), "tn": int(tn), "fn": int(fn),
     }
 

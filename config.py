@@ -142,6 +142,13 @@ CLUSTER_DETECTORS: Final[tuple] = ("kmeans", "dbscan", "hdbscan")
 CLUSTER_MAX_FIT_SAMPLES: Final[int] = 20_000
 CLUSTER_CALIB_PERCENTILE: Final[float] = 95.0   # val-Normal percentile -> ~5 % FPR budget
 REC_CALIB_PERCENTILE: Final[float] = 95.0       # tau_rec: val-Normal reconstruction-error percentile
+# Operating point of the *combined* hybrid rule (reconstruction OR cluster). Each detector alone is
+# calibrated at the 95th percentile, but OR-ing two such rules gives an FPR of ~8-10 %, not 5 %.
+# ``HybridAnomalyScorer.calibrate_target_fpr`` rescales both thresholds by one common factor so the
+# OR rule flags exactly TARGET_FPR of the validation Normal flows.
+TARGET_FPR: Final[float] = 0.05
+# Fixed-FPR operating points reported as TPR@FPR (prevalence-independent detection quality).
+REPORT_FPRS: Final[tuple] = (0.01, 0.05)
 SELECTION_METRIC: Final[str] = "f1"             # "f1" | "pr_auc" (the other is the tie-break)
 
 # --------------------------------------------------------------------------- #

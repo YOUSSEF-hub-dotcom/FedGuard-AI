@@ -12,6 +12,7 @@ import torch
 from sklearn.metrics import average_precision_score, confusion_matrix, precision_recall_fscore_support, roc_auc_score
 
 import config
+from models.calibration import fpr_calibration_scale
 from models.autoencoder import NetworkAutoencoder, extract_latents, get_device, load_checkpoint, reconstruction_errors
 from models.clustering_base import ClusterAnomalyDetector
 from models.dbscan_detector import DBSCANAnomalyDetector
@@ -150,6 +151,18 @@ class HybridAnomalyScorer:
                  "cluster_label": int(a["cluster_label"][i]), "cluster_score": float(a["cluster_score"][i]),
                  "hybrid_score": float(a["hybrid_score"][i])} for i in range(len(X))]
 
+    def calibrate_target_fpr(self, X_val_normal: np.ndarray, target_fpr: float = config.TARGET_FPR) -> float:
+        """Rescale ``tau_rec`` and the detector threshold together so the OR rule flags ``target_fpr`` of val-Normal.
+
+        Call AFTER ``calibrate_tau`` and the detector calibration. Uses validation-Normal data only
+        (label-free). Returns the scale factor that was applied (1.0 = unchanged).
+        """
+        scale = fpr_calibration_scale(self.score_arrays(X_val_normal)["hybrid_score"], target_fpr)
+        self.tau_rec = float(self.tau_rec) * scale
+        self.detector.threshold = float(self.detector.threshold) * scale
+        self.target_fpr, self.fpr_scale = float(target_fpr), scale
+        return scale
+
     def evaluate(self, X: np.ndarray, y: np.ndarray) -> Dict[str, Dict[str, float]]:
         """Hybrid (MEDIUM+), HIGH-only, reconstruction-only and cluster-only metrics."""
         a = self.score_arrays(X)
@@ -170,6 +183,8 @@ class HybridAnomalyScorer:
                "cluster_detector_file": detector_file or f"{self.detector.name}.joblib",
                "cluster_threshold": float(self.detector.threshold), "severity_rules": SEVERITY_RULES,
                "dtype": "float32"}
+        if getattr(self, "target_fpr", None) is not None:
+            cfg.update({"target_fpr": self.target_fpr, "fpr_scale": self.fpr_scale})
         cfg.update(extra or {})
         path = out_dir / "scorer_config.json"
         path.write_text(json.dumps(cfg, indent=2))

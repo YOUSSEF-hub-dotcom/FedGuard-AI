@@ -57,6 +57,7 @@ def run_client(client_id, *, train_cfg: Optional[TrainConfig] = None, clients_di
     # 3) Hybrid scorer with the winner; tau_rec from val-Normal; val + test reporting
     scorer = HybridAnomalyScorer(model, dets[winner], 0.0, train_cfg.device, name)
     scorer.calibrate_tau(X_val_n)
+    scorer.calibrate_target_fpr(X_val_n, config.TARGET_FPR)
     val_h, test_h = scorer.evaluate(X_val, y_val), scorer.evaluate(X_te, y_te)
     scorer.save_config(out_dir, extra={"selection_metric": select_metric, "val_benchmark": val_res})
     logger.info("%s winner=%s val_f1=%.4f hybrid_test_f1=%.4f", name, winner, val_res[winner]["f1"],

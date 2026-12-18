@@ -207,6 +207,24 @@ def test_hybrid_severity_logic_and_contract_fields():
     assert out[3]["threshold"] == 1.0
 
 
+def test_calibrate_target_fpr_brings_or_rule_to_target_on_val_normal(tmp_path):
+    import json
+    rng = np.random.default_rng(0)
+    det = _FlagDet()
+    scorer = HybridAnomalyScorer(_ZeroAE(63), det, tau_rec=1.0, device="cpu")
+    X = rng.normal(0, 1, (4000, 63)).astype(np.float32)          # cluster score = X[:,0]; rec = mean(x^2)
+    det.threshold = float(np.percentile(X[:, 0], 95))             # each rule alone at the 95th percentile
+    scorer.tau_rec = float(np.percentile((X ** 2).mean(1), 95))
+    before = scorer.score_arrays(X)["is_anomaly"].mean()
+    scale = scorer.calibrate_target_fpr(X, 0.05)
+    after = scorer.score_arrays(X)["is_anomaly"].mean()
+    assert before > 0.07 and scale > 1.0                          # the OR of two 5 % rules overshoots
+    assert after == pytest.approx(0.05, abs=0.005)
+    cfg = json.loads(scorer.save_config(tmp_path).read_text())
+    assert cfg["target_fpr"] == 0.05 and cfg["fpr_scale"] == pytest.approx(scale)
+    assert cfg["tau_rec"] == pytest.approx(scorer.tau_rec)
+
+
 # --------------------------------------------------------------------------- #
 # Phase 3 runner (tiny synthetic run)
 # --------------------------------------------------------------------------- #
@@ -218,6 +236,7 @@ def test_run_client_writes_artifacts_and_scorer_roundtrip(synth, tmp_path):
         assert (d / f).exists(), f
     assert res["winner"] in config.CLUSTER_DETECTORS and set(res["val_benchmark"]) == set(config.CLUSTER_DETECTORS)
     assert res["hybrid_test"]["hybrid"]["pr_auc"] > 0.8
+    assert res["hybrid_val"]["hybrid"]["fpr"] == pytest.approx(config.TARGET_FPR, abs=0.02)
     g = choose_global_winner({"client_1": res})
     assert g["winner"] == res["winner"]
     scorer = HybridAnomalyScorer.load(d, "cpu")

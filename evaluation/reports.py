@@ -175,7 +175,7 @@ def render_markdown(results: Mapping[str, Any]) -> str:
         lines.append("No per-client held-out test metrics were available.")
     macro = results.get("macro_test", {})
     pooled = results.get("pooled_confusion", {})
-    lines += ["", "**Macro rates:** " + "; ".join(f"{k}={_value(macro, k)}" for k in ("precision", "recall", "f1", "fpr", "roc_auc", "pr_auc")),
+    lines += ["", "**Macro rates:** " + "; ".join(f"{k}={_value(macro, k)}" for k in ("precision", "recall", "f1", "fpr", "roc_auc", "pr_auc", "pr_auc_lift", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr")),
               "**Pooled confusion counts:** " + "; ".join(f"{k.upper()}={pooled.get(k, '—')}" for k in ("tp", "fp", "tn", "fn")), ""]
 
     lines += ["## Per-attack-family test breakdown", ""]

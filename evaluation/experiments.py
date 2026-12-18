@@ -71,6 +71,7 @@ def fit_hybrid_scorer(model: NetworkAutoencoder, X_train: np.ndarray,
     winner = detector_name or select_best_detector(val_results, config.SELECTION_METRIC)
     scorer = HybridAnomalyScorer(model, detectors[winner], 0.0, str(dev), client_id)
     scorer.calibrate_tau(X_val[y_val == 0])
+    scorer.calibrate_target_fpr(X_val[y_val == 0], config.TARGET_FPR)
     return scorer, val_results, winner
 
 
