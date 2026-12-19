@@ -78,3 +78,71 @@ def test_cli_writes_report_and_missing_runs_error(tmp_path):
     assert (tmp_path / "out" / "multi_seed_summary.json").exists()
     with pytest.raises(FileNotFoundError):
         ms.load_runs(tmp_path / "empty")
+
+
+# --------------------------------------------------------------------------- #
+# Cross-client section (fixtures use the real seed 42/43/44 numbers of the Phase-5 study)
+# --------------------------------------------------------------------------- #
+def _cc_summary(own, other):
+    """own/other: dict metric -> value (fractions)."""
+    return {"own": own, "other": other, "n_own": 5, "n_other": 20, "gap": {k: other[k] - own[k] for k in own}}
+
+
+_SOURCE = {   # (own, other) for (fpr, tpr5, tpr1, auc, f1) read from the three published 'source' summaries
+    "local_only": [((.049, .835, .274, .965, .874), (.097, .619, .201, .937, .844)),
+                   ((.049, .884, .273, .969, .902), (.102, .621, .179, .940, .868)),
+                   ((.050, .826, .241, .964, .868), (.092, .609, .174, .936, .841))],
+    "fedavg": [((.049, .813, .444, .961, .858), (.099, .626, .321, .933, .827)),
+               ((.050, .783, .416, .958, .843), (.092, .588, .264, .931, .817)),
+               ((.050, .566, .148, .936, .686), (.090, .377, .108, .903, .662))],
+}
+_KEYS = ("fpr", "tpr_at_5pct_fpr", "tpr_at_1pct_fpr", "roc_auc", "f1")
+
+
+def _write_cc(tmp_path, with_loco_first=True):
+    for i, seed in enumerate((42, 43, 44)):
+        run = tmp_path / f"seed_{seed}"
+        run.mkdir(exist_ok=True)
+        summary = {p: {"source": _cc_summary(dict(zip(_KEYS, v[i][0])), dict(zip(_KEYS, v[i][1])))} for p, v in _SOURCE.items()}
+        doc = {"summary": summary, "loco_comparison": {}}
+        if seed == 42:
+            fed = [.690, .802, .623, .892, .788]; ae = [.601, .715, .691, .829, .787]
+            doc["loco_comparison"] = {f"client_{c + 1}": {
+                "fed_loco": {"tpr_at_5pct_fpr": fed[c], "tpr_at_1pct_fpr": .3, "roc_auc": .95, "fpr": .05, "f1": .8},
+                "local_ae_transfer": {"tpr_at_5pct_fpr": ae[c], "tpr_at_1pct_fpr": .29, "roc_auc": .945, "fpr": .05, "f1": .79}}
+                for c in range(5)}
+        (run / "cross_client_results.json").write_text(json.dumps(doc))
+
+
+def test_cross_client_mean_std_and_consistent_transfer_drop(tmp_path):
+    _write_cc(tmp_path)
+    s = ms.summarise_cross_client(ms.load_cross_client(tmp_path))
+    lt = s["paradigms"]["local_only"]["tpr_at_5pct_fpr"]
+    assert lt["own"]["mean"] == pytest.approx(0.84833, abs=1e-4) and lt["own"]["std"] == pytest.approx(0.03121, abs=1e-4)
+    assert lt["other"]["mean"] == pytest.approx(0.61633, abs=1e-4) and lt["other"]["std"] == pytest.approx(0.00643, abs=1e-4)
+    assert lt["gap"]["negative"] == 3 and lt["gap"]["consistent"] is True
+    fpr = s["paradigms"]["fedavg"]["fpr"]["gap"]
+    assert fpr["positive"] == 3 and fpr["consistent"] is True and fpr["mean"] == pytest.approx(0.0457, abs=2e-3)
+    assert s["paradigms"]["fedavg"]["tpr_at_5pct_fpr"]["own"]["std"] == pytest.approx(0.13478, abs=1e-3)
+
+
+def test_onboarding_difference_matches_the_published_table(tmp_path):
+    _write_cc(tmp_path)
+    ob = ms.summarise_cross_client(ms.load_cross_client(tmp_path))["onboarding"]
+    assert list(ob) == ["seed_42"]                                     # only seeds that ran LOCO / AE transfer
+    d = ob["seed_42"]["fed_loco_minus_local_ae_transfer"]["tpr_at_5pct_fpr"]
+    assert d["mean_diff"] == pytest.approx(0.0344, abs=1e-3) and d["clients_higher"] == 4 and d["n_clients"] == 5
+
+
+def test_cli_adds_cross_client_section_only_when_present(tmp_path):
+    runs = tmp_path / "runs"; runs.mkdir()
+    _write(runs, [_doc(0.5, 0.55), _doc(0.6, 0.66), _doc(0.7, 0.72)])           # seed_0..2 (no cross-client files)
+    assert ms.main(["--runs-dir", str(runs), "--out-dir", str(tmp_path / "a")]) == 0
+    assert "Cross-client transfer" not in (tmp_path / "a" / "multi_seed_report.md").read_text(encoding="utf-8")
+    _write_cc(runs)                                                                # seed_42..44 with cross-client files
+    for seed in (42, 43, 44):                                                      # they also need all_experiments.json
+        (runs / f"seed_{seed}" / "all_experiments.json").write_text(json.dumps(_doc(0.5, 0.6)))
+    assert ms.main(["--runs-dir", str(runs), "--out-dir", str(tmp_path / "b"), "--pattern", "seed_4*"]) == 0
+    md = (tmp_path / "b" / "multi_seed_report.md").read_text(encoding="utf-8")
+    assert "Cross-client transfer" in md and "Onboarding a new client - seed_42" in md and "fed_loco higher on 4/5" in md
+    assert (json.loads((tmp_path / "b" / "multi_seed_summary.json").read_text())["cross_client"]["scaling"] == "source")

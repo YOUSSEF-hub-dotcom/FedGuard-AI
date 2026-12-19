@@ -8,6 +8,10 @@ training paradigm / aggregation strategy / DP setting:
 * PAIRED per-seed differences for the questions that matter (federated vs local, FedProx vs FedAvg,
   DP vs no-DP, IID-resampled vs real Non-IID), with the sign consistency across seeds.
 
+If ``seed_*/cross_client_results.json`` files exist (``python -m evaluation.cross_client``), a cross-client
+section is added: own-vs-other metrics per paradigm with the per-seed transfer drop, and the leave-one-client-out /
+AE-transfer comparison of every seed that has one.
+
 Torch-free: it only reads JSON, so it can run anywhere.  With few seeds the std is itself noisy; a
 "consistent" verdict is an indication, not a significance test.
 """
@@ -27,6 +31,9 @@ METRICS: tuple[str, ...] = ("f1", "precision", "recall", "fpr", "roc_auc", "pr_a
                             "pr_auc_lift", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr")
 HEADLINE: tuple[str, ...] = ("f1", "fpr", "roc_auc", "pr_auc_lift", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr")
 FAMILY_METRICS: tuple[str, ...] = ("recall", "roc_auc", "tpr_at_1pct_fpr", "pr_auc_lift")
+CROSS_METRICS: tuple[str, ...] = ("fpr", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr", "roc_auc", "f1")
+CROSS_PARADIGMS: tuple[str, ...] = ("local_only", "fedavg", "fedprox", "centralized")
+LOCO_SYSTEMS: tuple[str, ...] = ("local_own", "local_zero_shot", "local_ae_transfer", "fed_all5", "fed_loco")
 MIN_SEEDS_FOR_VERDICT = 3
 FIXED_PAIRS: tuple[tuple[str, str], ...] = (
     ("federated", "local_only"), ("federated", "centralized"), ("fedprox", "fedavg"), ("iid_resampled", "non_iid"))
@@ -126,6 +133,60 @@ def summarise(runs: Mapping[str, Mapping]) -> dict:
             "systems": table, "paired_differences": paired, "per_attack_family": family}
 
 
+def load_cross_client(runs_dir: Path, pattern: str = "seed_*") -> dict[str, dict]:
+    """``cross_client_results.json`` of every seed dir that has one (may be empty)."""
+    out = {}
+    for d in sorted(Path(runs_dir).glob(pattern)):
+        f = d / "cross_client_results.json"
+        if f.exists():
+            out[d.name] = json.loads(f.read_text(encoding="utf-8"))
+    return out
+
+
+def summarise_cross_client(cc_runs: Mapping[str, Mapping], scaling: str = "source") -> dict:
+    """Own vs other (and the per-seed gap) across seeds, plus the per-seed onboarding comparisons."""
+    table: dict[str, dict] = {}
+    for paradigm in CROSS_PARADIGMS:
+        rows = [r["summary"][paradigm][scaling] for r in cc_runs.values()
+                if paradigm in (r.get("summary") or {}) and scaling in r["summary"][paradigm]]
+        if not rows:
+            continue
+        table[paradigm] = {}
+        for m in CROSS_METRICS:
+            own = [row["own"].get(m) for row in rows]
+            other = [row["other"].get(m) for row in rows] if all(row.get("n_other") for row in rows) else []
+            entry = {"own": dict(zip(("mean", "std", "n"), mean_std(own)))}
+            if other:
+                gaps = [row["gap"].get(m) for row in rows]
+                gaps_f = [g for g in gaps if g is not None and not math.isnan(g)]
+                mu, sd, n = mean_std(gaps_f)
+                entry["other"] = dict(zip(("mean", "std", "n"), mean_std(other)))
+                entry["gap"] = {"mean": mu, "std": sd, "n": n, "positive": sum(g > 0 for g in gaps_f),
+                                "negative": sum(g < 0 for g in gaps_f),
+                                "consistent": n >= MIN_SEEDS_FOR_VERDICT and (all(g > 0 for g in gaps_f) or all(g < 0 for g in gaps_f))}
+            table[paradigm][m] = entry
+    onboarding: dict[str, dict] = {}
+    for name, res in cc_runs.items():
+        comp = res.get("loco_comparison") or {}
+        if not comp:
+            continue
+        per_system: dict[str, dict] = {}
+        for system in LOCO_SYSTEMS:
+            vals = {m: [row[system].get(m) for row in comp.values() if system in row] for m in CROSS_METRICS}
+            if any(vals[m] for m in CROSS_METRICS):
+                per_system[system] = {m: mean_std(v)[0] for m, v in vals.items()}
+                per_system[system]["n_clients"] = max(len(v) for v in vals.values())
+        diffs = {}
+        for m in ("tpr_at_1pct_fpr", "tpr_at_5pct_fpr", "roc_auc"):
+            d = [row["fed_loco"][m] - row["local_ae_transfer"][m] for row in comp.values()
+                 if "fed_loco" in row and "local_ae_transfer" in row
+                 and not math.isnan(row["fed_loco"][m]) and not math.isnan(row["local_ae_transfer"][m])]
+            if d:
+                diffs[m] = {"mean_diff": float(np.mean(d)), "clients_higher": int(sum(x > 0 for x in d)), "n_clients": len(d)}
+        onboarding[name] = {"systems": per_system, "fed_loco_minus_local_ae_transfer": diffs}
+    return {"scaling": scaling, "seeds": sorted(cc_runs), "paradigms": table, "onboarding": onboarding}
+
+
 def _pm(entry: Optional[Mapping], digits: int = 3) -> str:
     return "—" if not entry else f"{entry['mean']:.{digits}f} ± {entry['std']:.{digits}f}"
 
@@ -154,6 +215,36 @@ def render_markdown(summary: Mapping) -> str:
           "| Family | " + " | ".join(FAMILY_METRICS) + " |", "|---|" + "---:|" * len(FAMILY_METRICS)]
     for fam, row in summary["per_attack_family"].items():
         L.append(f"| {fam} | " + " | ".join(_pm(row.get(m)) for m in FAMILY_METRICS) + " |")
+    cross = summary.get("cross_client")
+    if cross and cross.get("paradigms"):
+        L += ["", f"## Cross-client transfer (scaling = `{cross['scaling']}`; seeds: {', '.join(cross['seeds'])})", "",
+              "*Own* = each client's pipeline on its own test split; *other* = the same pipeline deployed on another client's "
+              "traffic (thresholds NOT re-tuned). `drop` = other − own per seed; **consistent** = same sign in every seed "
+              "(needs >= 3 seeds).", "",
+              "| Paradigm | Metric | own | other | drop (other − own) | seeds + / - | consistent |",
+              "|---|---|---:|---:|---:|---:|:---:|"]
+        for paradigm, metrics in cross["paradigms"].items():
+            for m in CROSS_METRICS:
+                e = metrics.get(m)
+                if not e or "other" not in e:
+                    continue
+                g = e["gap"]
+                fmt = (lambda v: f"{100 * v:.1f}") if m in ("fpr", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr") else (lambda v: f"{v:.3f}")
+                unit = " %" if m in ("fpr", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr") else ""
+                L.append(f"| {paradigm} | {m} | {fmt(e['own']['mean'])} ± {fmt(e['own']['std'])}{unit} | "
+                         f"{fmt(e['other']['mean'])} ± {fmt(e['other']['std'])}{unit} | "
+                         f"{'+' if g['mean'] >= 0 else '-'}{fmt(abs(g['mean']))} ± {fmt(g['std'])}{' pts' if unit else ''} | "
+                         f"+{g['positive']}/-{g['negative']} | {'yes' if g['consistent'] else 'no'} |")
+        for name, ob in cross.get("onboarding", {}).items():
+            L += ["", f"### Onboarding a new client - {name} (mean over the held-out clients)", "",
+                  "| system | " + " | ".join(CROSS_METRICS) + " | clients |", "|---|" + "---:|" * (len(CROSS_METRICS) + 1)]
+            for system, vals in ob["systems"].items():
+                L.append(f"| {system} | " + " | ".join(
+                    (f"{100 * vals[m]:.1f} %" if m in ("fpr", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr") else f"{vals[m]:.3f}")
+                    for m in CROSS_METRICS) + f" | {vals['n_clients']} |")
+            for m, d in ob["fed_loco_minus_local_ae_transfer"].items():
+                v = f"{100 * d['mean_diff']:+.1f} pts" if m != "roc_auc" else f"{d['mean_diff']:+.4f}"
+                L.append(f"\n*fed_loco − local_ae_transfer, {m}: {v}; fed_loco higher on {d['clients_higher']}/{d['n_clients']} clients.*")
     L.append("")
     return "\n".join(L)
 
@@ -165,6 +256,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--pattern", default="seed_*")
     a = ap.parse_args(argv)
     summary = summarise(load_runs(Path(a.runs_dir), a.pattern))
+    cc = load_cross_client(Path(a.runs_dir), a.pattern)
+    if cc:
+        summary["cross_client"] = summarise_cross_client(cc)
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "multi_seed_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
