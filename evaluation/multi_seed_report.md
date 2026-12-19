@@ -55,3 +55,41 @@ Positive = A higher. `+k/-m` counts seeds where A>B / A<B. **Consistent** = same
 | DoS | 0.881 ± 0.019 | 0.974 ± 0.002 | 0.347 ± 0.035 | 0.860 ± 0.005 |
 | PortScan | 0.662 ± 0.086 | 0.932 ± 0.006 | 0.018 ± 0.022 | 0.496 ± 0.044 |
 | Web Attacks | 0.039 ± 0.002 | 0.796 ± 0.014 | 0.005 ± 0.005 | 0.005 ± 0.001 |
+
+## Cross-client transfer (scaling = `source`; seeds: seed_42, seed_43, seed_44)
+
+*Own* = each client's pipeline on its own test split; *other* = the same pipeline deployed on another client's traffic (thresholds NOT re-tuned). `drop` = other − own per seed; **consistent** = same sign in every seed (needs >= 3 seeds).
+
+| Paradigm | Metric | own | other | drop (other − own) | seeds + / - | consistent |
+|---|---|---:|---:|---:|---:|:---:|
+| local_only | fpr | 5.0 ± 0.0 % | 9.7 ± 0.5 % | +4.7 ± 0.6 pts | +3/-0 | yes |
+| local_only | tpr_at_1pct_fpr | 26.3 ± 1.9 % | 18.5 ± 1.5 % | -7.8 ± 1.4 pts | +0/-3 | yes |
+| local_only | tpr_at_5pct_fpr | 84.8 ± 3.1 % | 61.6 ± 0.6 % | -23.2 ± 2.7 pts | +0/-3 | yes |
+| local_only | roc_auc | 0.966 ± 0.003 | 0.937 ± 0.002 | -0.028 ± 0.001 | +0/-3 | yes |
+| local_only | f1 | 0.881 ± 0.018 | 0.851 ± 0.015 | -0.030 ± 0.004 | +0/-3 | yes |
+| fedavg | fpr | 5.0 ± 0.0 % | 9.3 ± 0.5 % | +4.4 ± 0.5 pts | +3/-0 | yes |
+| fedavg | tpr_at_1pct_fpr | 33.6 ± 16.4 % | 23.1 ± 11.0 % | -10.5 ± 5.9 pts | +0/-3 | yes |
+| fedavg | tpr_at_5pct_fpr | 72.1 ± 13.5 % | 53.0 ± 13.4 % | -19.0 ± 0.5 pts | +0/-3 | yes |
+| fedavg | roc_auc | 0.952 ± 0.013 | 0.922 ± 0.017 | -0.029 ± 0.004 | +0/-3 | yes |
+| fedavg | f1 | 0.796 ± 0.095 | 0.769 ± 0.093 | -0.027 ± 0.003 | +0/-3 | yes |
+| fedprox | fpr | 5.0 ± 0.1 % | 9.3 ± 1.0 % | +4.4 ± 1.1 pts | +3/-0 | yes |
+| fedprox | tpr_at_1pct_fpr | 22.8 ± 7.8 % | 11.9 ± 5.6 % | -10.9 ± 2.7 pts | +0/-3 | yes |
+| fedprox | tpr_at_5pct_fpr | 79.1 ± 5.6 % | 54.7 ± 4.1 % | -24.4 ± 9.6 pts | +0/-3 | yes |
+| fedprox | roc_auc | 0.955 ± 0.008 | 0.924 ± 0.002 | -0.030 ± 0.008 | +0/-3 | yes |
+| fedprox | f1 | 0.845 ± 0.034 | 0.818 ± 0.028 | -0.028 ± 0.007 | +0/-3 | yes |
+
+### Onboarding a new client - seed_42 (mean over the held-out clients)
+
+| system | fpr | tpr_at_1pct_fpr | tpr_at_5pct_fpr | roc_auc | f1 | clients |
+|---|---:|---:|---:|---:|---:|---:|
+| local_own | 4.9 % | 27.4 % | 83.5 % | 0.965 | 0.874 | 5 |
+| local_zero_shot | 9.7 % | 20.1 % | 61.9 % | 0.937 | 0.844 | 5 |
+| local_ae_transfer | 5.0 % | 29.0 % | 72.4 % | 0.951 | 0.794 | 5 |
+| fed_all5 | 4.9 % | 44.4 % | 81.3 % | 0.961 | 0.858 | 5 |
+| fed_loco | 5.0 % | 36.0 % | 75.9 % | 0.957 | 0.825 | 5 |
+
+*fed_loco − local_ae_transfer, tpr_at_1pct_fpr: +7.1 pts; fed_loco higher on 3/5 clients.*
+
+*fed_loco − local_ae_transfer, tpr_at_5pct_fpr: +3.4 pts; fed_loco higher on 4/5 clients.*
+
+*fed_loco − local_ae_transfer, roc_auc: +0.0063; fed_loco higher on 4/5 clients.*
