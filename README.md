@@ -245,3 +245,24 @@ The recommended full verification environment is the pinned Python 3.10–3.11 e
 - Local scalers and local clustering detectors are intentionally not federated.
 - The centralized reference is an offline benchmark on pooled client-scaled Normal training rows; it is not a production global-scaler design.
 - Synthetic fallback predictions are solely for UI bootability. Final performance claims require actual trained model artifacts, the real five-client partitions, completed Phase 6 reports and a passing full test suite.
+
+## Evaluation protocols beyond the per-client test split
+
+```powershell
+# 1) one full seeded run (trains local / centralized / FedAvg / FedProx / IID baselines)
+python -m evaluation.experiments --run --device auto --seed 42 --skip-dp --eval-dir "evaluation\runs\seed_42"
+
+# 2) several seeds -> mean +/- std and paired per-seed differences (needs >= 3 seeds for verdicts)
+python -m evaluation.multi_seed
+
+# 3) cross-client generalisation on the artifacts of run (1): no retraining for the matrix
+python -m evaluation.cross_client --eval-dir "evaluation\runs\seed_42"
+#    + leave-one-client-out (trains global models on 4 clients; slow, resumable, can be limited to some folds)
+python -m evaluation.cross_client --eval-dir "evaluation\runs\seed_42" --loco --loco-strategy fedavg
+```
+
+`cross_client` evaluates every deployed pipeline (local-only, FedAvg, FedProx, pooled centralized) on the test split of
+**every** client and reports the FPR *as deployed* (thresholds from the source client's validation data) next to the
+threshold-free `TPR@1%/5% FPR` and ROC-AUC. Two preprocessing semantics are shown: `source` (the source client's scaler
+is applied to the target's raw flows, i.e. the whole pipeline is shipped) and `target` (the target normalises with its own
+scaler). Output: `cross_client_report.md` / `cross_client_results.json` inside the eval dir.
