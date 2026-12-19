@@ -268,3 +268,18 @@ python -m evaluation.cross_client --eval-dir "evaluation\runs\seed_42" --loco --
 threshold-free `TPR@1%/5% FPR` and ROC-AUC. Two preprocessing semantics are shown: `source` (the source client's scaler
 is applied to the target's raw flows, i.e. the whole pipeline is shipped) and `target` (the target normalises with its own
 scaler). Output: `cross_client_report.md` / `cross_client_results.json` inside the eval dir.
+
+## Explainability (SHAP)
+
+```powershell
+pip install shap==0.46.0
+python -m explain.run_explain --eval-dir "evaluation\runs\seed_42" --client client_1     # ~5-10 min, no training
+```
+
+For one client's local detector this explains, per attack family **and for Normal flows** (what drives false alarms):
+the **SHAP** attribution of the deployed hybrid score (PermutationExplainer, Normal k-means background), the **exact
+reconstruction-error decomposition** of the autoencoder, and the **single-feature AUC** (how well one scaled feature alone
+separates the family from Normal). Output: `<eval-dir>\explain\<client>\explain_report.md` / `explain_results.json`.
+`explain.scores.top_reconstruction_contributors` gives a millisecond per-flow explanation (no SHAP) for serving.
+PermutationExplainer is used because KernelExplainer's feature ranking was not reproducible on this non-smooth score
+(Spearman 0.37 vs 0.98 between repeats).

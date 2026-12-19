@@ -18,6 +18,9 @@ flwr==1.13.1          # strategies, NumPyClient, in-process simulation engine
 opacus==1.5.2
 cryptography>=42.0.4,<43.0.0   # TLS cert generation (privacy/encryption.py); same range flwr 1.13.1 pins
 
+# --- Explainability (optional; only needed for `python -m explain.run_explain`) ---
+shap==0.46.0          # PermutationExplainer; compatible with numpy 1.26 / pandas 2.2 / scikit-learn 1.5
+
 # --- Serving / dashboard ---
 fastapi==0.115.6
 pydantic>=2.7,<3
