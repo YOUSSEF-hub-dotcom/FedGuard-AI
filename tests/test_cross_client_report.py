@@ -54,7 +54,7 @@ def test_markdown_contains_tables_matrices_loco_and_caveats():
     loco = {"fedavg": {"client_1": {"metrics": _cell(0.08)}}}
     md = cr.render_markdown(cells, loco, clients=CLIENTS, meta={"seed": 42})
     for needle in ("Summary - scaling = `source`", "Summary - scaling = `target`", "Matrices - local_only",
-                   "Matrices - centralized", "Leave-one-client-out - fedavg", "local_zero_shot", "single seed", "seed: `42`"):
+                   "Matrices - centralized", "Onboarding a new client - fedavg", "local_zero_shot", "single seed", "seed: `42`"):
         assert needle in md
     assert "**5.0%**" in md and "20.0%" in md                              # diagonal bold, percent formatting
     assert "n/a" in md                                                      # centralized has no 'other'
@@ -70,3 +70,26 @@ def test_loco_comparison_falls_back_to_target_scaling_when_source_is_missing():
     row = cr.loco_comparison(cells, {"fedavg": {"client_2": {"metrics": _cell(0.09)}}}, "fedavg")["client_2"]
     assert row["local_own"]["fpr"] == pytest.approx(0.05) and row["fed_all5"]["fpr"] == pytest.approx(0.06)
     assert "local_zero_shot" in row
+
+
+def _ae(tpr5, roc=0.9):
+    return {"mean": {**_cell(0.05, tpr5=tpr5), "roc_auc": roc}}
+
+
+def test_ae_transfer_is_added_as_the_like_for_like_baseline():
+    cells = {"local_only": {"source": _matrix()}, "fedavg": {"source": _matrix(0.05, 0.06)}}
+    loco = {"fedavg": {"client_1": {"metrics": _cell(0.05, tpr5=0.8, roc=0.95)},
+                       "client_2": {"metrics": _cell(0.05, tpr5=0.6, roc=0.90)}}}
+    ae = {"client_1": _ae(0.7, 0.92), "client_2": _ae(0.7, 0.93)}
+    table = cr.loco_comparison(cells, loco, "fedavg", ae_transfer=ae)
+    assert table["client_1"]["local_ae_transfer"]["tpr_at_5pct_fpr"] == pytest.approx(0.7)
+    md = cr.render_markdown(cells, loco, clients=CLIENTS, ae_transfer=ae)
+    assert "local_ae_transfer" in md and "like-for-like" in md
+    assert "fed_loco minus local_ae_transfer" in md
+    assert "| tpr_at_5pct_fpr | +0.0 pts | 1/2 |" in md or "| tpr_at_5pct_fpr | +0.0" in md  # (0.1 - 0.1)/2
+
+
+def test_ae_transfer_only_without_loco_still_renders_a_table():
+    cells = {"local_only": {"source": _matrix()}, "fedavg": {"source": _matrix()}}
+    md = cr.render_markdown(cells, None, clients=CLIENTS, ae_transfer={"client_1": _ae(0.7)})
+    assert "Onboarding a new client" in md and "local_ae_transfer" in md and "fed_loco minus" not in md

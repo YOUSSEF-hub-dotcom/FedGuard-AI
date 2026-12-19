@@ -259,6 +259,8 @@ python -m evaluation.multi_seed
 python -m evaluation.cross_client --eval-dir "evaluation\runs\seed_42"
 #    + leave-one-client-out (trains global models on 4 clients; slow, resumable, can be limited to some folds)
 python -m evaluation.cross_client --eval-dir "evaluation\runs\seed_42" --loco --loco-strategy fedavg
+#    + the like-for-like baseline of LOCO: another client's local AE with the detector refit on the new client (cheap)
+python -m evaluation.cross_client --eval-dir "evaluation\runs\seed_42" --loco --ae-transfer
 ```
 
 `cross_client` evaluates every deployed pipeline (local-only, FedAvg, FedProx, pooled centralized) on the test split of

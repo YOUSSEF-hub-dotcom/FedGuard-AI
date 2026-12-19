@@ -91,7 +91,7 @@ def test_end_to_end_on_synthetic_clients(tmp_path):
     res = cc.run_cross_client(eval_dir=eval_dir, clients_dir=clients_dir, schema_path=schema_path, device="cpu",
                               cleaned_path=tmp_path / "does_not_exist.parquet",       # -> 'source' scaling skipped
                               do_loco=True, loco_clients=["client_1"], rounds=1, local_epochs=1, batch_size=32,
-                              detector_kwargs=kw)
+                              ae_transfer=True, detector_kwargs=kw)
     clients = list(config.CLIENT_ATTACKS)
     assert res["meta"]["scaling"] == "target"
     local = res["cells"]["local_only"]["target"]
@@ -110,9 +110,14 @@ def test_end_to_end_on_synthetic_clients(tmp_path):
     assert set(res["loco"]["fedavg"]) == {"client_1"}
     assert 0.0 <= res["loco"]["fedavg"]["client_1"]["metrics"]["fpr"] <= 1.0
     assert (eval_dir / "loco" / "fedavg_holdout_client_1" / "autoencoder.pt").exists()
-    assert set(res["loco_comparison"]["client_1"]) >= {"fed_loco", "local_own", "fed_all5"}
+    assert set(res["loco_comparison"]["client_1"]) >= {"fed_loco", "local_own", "fed_all5", "local_ae_transfer"}
+    # AE transfer: every target gets one entry per OTHER client and a finite mean.
+    assert set(res["ae_transfer"]) == set(clients)
+    for target, entry in res["ae_transfer"].items():
+        assert set(entry["by_source"]) == set(clients) - {target}
+        assert 0.0 <= entry["mean"]["fpr"] <= 1.0
     md = (eval_dir / "cross_client_report.md").read_text(encoding="utf-8")
-    assert "Leave-one-client-out" in md and "Matrices - local_only" in md
+    assert "Onboarding a new client" in md and "Matrices - local_only" in md
     assert json.loads((eval_dir / "cross_client_results.json").read_text())["meta"]["seed"] == 42
     for paradigm, chk in res["diagonal_check"].items():
         assert chk["f1"]["abs_diff"] < 1e-6, paradigm

@@ -5,6 +5,7 @@ Re-uses the artifacts written by ``python -m evaluation.experiments --run`` (no 
     python -m evaluation.cross_client --eval-dir evaluation\\runs\\seed_42              # matrix only (minutes)
     python -m evaluation.cross_client --eval-dir evaluation\\runs\\seed_42 --loco       # + leave-one-client-out (hours)
     python -m evaluation.cross_client --eval-dir evaluation\\runs\\seed_42 --loco --loco-clients client_5 --rounds 10
+    python -m evaluation.cross_client --eval-dir evaluation\\runs\\seed_42 --loco --ae-transfer   # + like-for-like baseline
 
 1. **Cross-client matrix.** Every deployed pipeline (local-only AE+detector of client i, FedAvg/FedProx global AE
    with client i's detector, and the pooled centralized scorer) is evaluated on the test split of every client.
@@ -33,7 +34,7 @@ import numpy as np
 import pandas as pd
 
 import config
-from evaluation.cross_client_report import (METRIC_KEYS, POOLED, SCALING_MODES, loco_comparison,
+from evaluation.cross_client_report import (METRIC_KEYS, POOLED, SCALING_MODES, finite_mean, loco_comparison,
                                             render_markdown, summarise)
 from evaluation.experiments import (_client_ids, _reference_federated_run, _scorer_for_global_model,
                                     _test_metrics_for_scorer)
@@ -185,6 +186,31 @@ def run_loco(held_out: str, strategy: str, client_data: Mapping[str, ClientData]
             "trained_on": sorted(subset), "train_seconds": train_seconds}
 
 
+def run_ae_transfer(client_data: Mapping[str, ClientData], local_dir: Path, detector: str, *, clients_dir: Path,
+                    schema_path: Path, device: Optional[str], detector_kwargs: Optional[dict] = None) -> dict:
+    """Like-for-like baseline of LOCO: another client's LOCAL autoencoder + detector/thresholds refit on the target.
+
+    ``out[target]["by_source"][source]`` evaluates ``source``'s local AE on ``target``'s test split with a detector and
+    thresholds fitted on ``target``'s own Normal data (exactly the recipe ``fed_loco`` uses), so the only difference to
+    ``fed_loco`` is which autoencoder produced the latents.  ``out[target]["mean"]`` averages over the other clients.
+    """
+    models = {cid: load_checkpoint(_require(Path(local_dir) / cid / "autoencoder.pt", "local-only artifacts"), device)
+              for cid in client_data}
+    out: dict[str, dict] = {}
+    for target, data in client_data.items():
+        by_source: dict[str, dict] = {}
+        for source, model in models.items():
+            if source == target:
+                continue
+            scorer, _ = _scorer_for_global_model(model, data, detector, device, detector_kwargs)
+            res = _test_metrics_for_scorer(target, scorer, clients_dir=clients_dir, schema_path=schema_path)
+            by_source[source] = {k: float(res["metrics"].get(k, float("nan"))) for k in CELL_KEYS}
+        out[target] = {"by_source": by_source,
+                       "mean": {k: finite_mean(c[k] for c in by_source.values()) for k in CELL_KEYS}}
+        logger.info("AE transfer -> %s: mean TPR@5%%FPR %.3f", target, out[target]["mean"]["tpr_at_5pct_fpr"])
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Orchestration
 # --------------------------------------------------------------------------- #
@@ -196,7 +222,7 @@ def run_cross_client(*, eval_dir: Path, clients_dir: Optional[Path] = None, sche
                      loco_clients: Optional[Sequence[str]] = None, loco_strategy: str = "fedavg",
                      rounds: int = config.FL_ROUNDS, local_epochs: int = config.FL_LOCAL_EPOCHS,
                      batch_size: int = config.AE_BATCH_SIZE, lr: float = config.AE_LR, mu: float = config.FL_PROXIMAL_MU,
-                     max_train_rows: Optional[int] = None, resume: bool = True,
+                     max_train_rows: Optional[int] = None, resume: bool = True, ae_transfer: bool = False,
                      detector_kwargs: Optional[dict] = None) -> dict:
     eval_dir = Path(eval_dir)
     clients_root = Path(clients_dir or config.CLIENTS_DIR)
@@ -267,18 +293,22 @@ def run_cross_client(*, eval_dir: Path, clients_dir: Optional[Path] = None, sche
                 schema_path=schema_file, rounds=rounds, local_epochs=local_epochs, batch_size=batch_size, lr=lr,
                 mu=mu, device=device, seed=seed, resume=resume, detector_kwargs=detector_kwargs)
 
+    transfer = (run_ae_transfer(client_data, local_dir, det_name, clients_dir=clients_root, schema_path=schema_file,
+                                device=device, detector_kwargs=detector_kwargs) if ae_transfer else {})
+
     meta = {"seed": seed, "detector": det_name, "scaling": "+".join(modes),
             "target_fpr": config.TARGET_FPR, "scaled_clip": config.SCALED_CLIP}
     if do_loco:
         meta.update({"loco_strategy": loco_strategy, "loco_rounds": rounds, "loco_engine": "reference_inprocess"})
-    results = {"meta": meta, "clients": clients, "cells": cells, "summary": summarise(cells), "loco": loco,
-               "loco_comparison": loco_comparison(cells, loco, loco_strategy) if loco else {},
+    results = {"meta": meta, "clients": clients, "cells": cells, "summary": summarise(cells), "loco": loco, "ae_transfer": transfer,
+               "loco_comparison": (loco_comparison(cells, loco, loco_strategy, ae_transfer=transfer)
+                                   if (loco or transfer) else {}),
                "diagonal_check": diagonal_check(cells, eval_dir),
                "wall_seconds": time.perf_counter() - t0}
     (eval_dir / "cross_client_results.json").write_text(
         json.dumps(json_safe(results), indent=2, allow_nan=False), encoding="utf-8")
     (eval_dir / "cross_client_report.md").write_text(
-        render_markdown(cells, loco, clients=clients, meta=meta), encoding="utf-8")
+        render_markdown(cells, loco, clients=clients, meta=meta, ae_transfer=transfer), encoding="utf-8")
     return results
 
 
@@ -304,6 +334,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--lr", type=float, default=config.AE_LR)
     ap.add_argument("--mu", type=float, default=config.FL_PROXIMAL_MU)
     ap.add_argument("--max-train-rows", type=int, default=None)
+    ap.add_argument("--ae-transfer", action="store_true",
+                    help="add the like-for-like LOCO baseline: another client's local AE + detector refit on the target (no FL training)")
     ap.add_argument("--no-resume", action="store_true", help="retrain LOCO folds even if a checkpoint exists")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -316,7 +348,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         device=a.device, seed=a.seed, do_loco=a.loco,
         loco_clients=[c for c in a.loco_clients.split(",") if c] if a.loco_clients else None,
         loco_strategy=a.loco_strategy, rounds=a.rounds, local_epochs=a.local_epochs, batch_size=a.batch_size,
-        lr=a.lr, mu=a.mu, max_train_rows=a.max_train_rows, resume=not a.no_resume)
+        lr=a.lr, mu=a.mu, max_train_rows=a.max_train_rows, resume=not a.no_resume, ae_transfer=a.ae_transfer)
     print(f"wrote {Path(a.eval_dir) / 'cross_client_report.md'}  ({res['wall_seconds']:.0f}s)")
     for paradigm, chk in res["diagonal_check"].items():
         print(f"  diagonal check {paradigm}: " + ", ".join(f"{k} diff={v['abs_diff']:.4f}" for k, v in chk.items()))

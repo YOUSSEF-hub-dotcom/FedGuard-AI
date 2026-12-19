@@ -31,11 +31,11 @@ SCALING_MODES: tuple[str, ...] = ("source", "target")
 METRIC_KEYS: tuple[str, ...] = ("fpr", "recall", "f1", "roc_auc", "pr_auc_lift", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr")
 SUMMARY_KEYS: tuple[str, ...] = ("fpr", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr", "roc_auc", "f1")
 PARADIGM_ORDER: tuple[str, ...] = ("local_only", "fedavg", "fedprox", "centralized")
-LOCO_SYSTEMS: tuple[str, ...] = ("local_own", "local_zero_shot", "fed_all5", "fed_loco")
+LOCO_SYSTEMS: tuple[str, ...] = ("local_own", "local_zero_shot", "local_ae_transfer", "fed_all5", "fed_loco")
 PERCENT_KEYS = {"fpr", "recall", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr"}
 
 
-def _finite_mean(values: Iterable[Optional[float]]) -> float:
+def finite_mean(values: Iterable[Optional[float]]) -> float:
     v = [float(x) for x in values if x is not None and math.isfinite(float(x))]
     return float(np.mean(v)) if v else float("nan")
 
@@ -57,8 +57,8 @@ def own_vs_other(matrix: Mapping[str, Mapping[str, Mapping[str, Any]]],
             n_other += not is_own
             for k in keys:
                 (own if is_own else other)[k].append(cell.get(k))
-    result = {"own": {k: _finite_mean(v) for k, v in own.items()}, "n_own": int(n_own),
-              "other": {k: _finite_mean(v) for k, v in other.items()}, "n_other": int(n_other)}
+    result = {"own": {k: finite_mean(v) for k, v in own.items()}, "n_own": int(n_own),
+              "other": {k: finite_mean(v) for k, v in other.items()}, "n_other": int(n_other)}
     result["gap"] = {k: (result["other"][k] - result["own"][k])
                      if n_other and math.isfinite(result["other"][k]) and math.isfinite(result["own"][k])
                      else float("nan") for k in keys}
@@ -72,26 +72,35 @@ def summarise(cells: Mapping[str, Mapping[str, Mapping]]) -> dict:
 
 
 def loco_comparison(cells: Mapping[str, Mapping[str, Mapping]], loco: Mapping[str, Mapping[str, Mapping]],
-                    strategy: str, keys: Sequence[str] = METRIC_KEYS) -> dict:
+                    strategy: str, keys: Sequence[str] = METRIC_KEYS,
+                    ae_transfer: Optional[Mapping[str, Mapping]] = None) -> dict:
     """Per held-out client: local_own, local_zero_shot, fed_all5 and fed_loco metrics.
 
     * ``local_own``       - local AE trained on the client's own data, evaluated on its own test split;
     * ``local_zero_shot`` - mean over OTHER clients' local scorers deployed on this client (source scaler);
     * ``fed_all5``        - global ``strategy`` AE trained on ALL five clients (incl. this one);
-    * ``fed_loco``        - global AE trained WITHOUT this client; only its detector/thresholds see the client's data.
+    * ``fed_loco``        - global AE trained WITHOUT this client; only its detector/thresholds see the client's data;
+    * ``local_ae_transfer`` - the like-for-like baseline of ``fed_loco``: the autoencoder of ANOTHER client's local
+      model with the detector/thresholds refit on this client's Normal data (mean over the other clients).
+      ``local_zero_shot`` is NOT like-for-like with ``fed_loco`` because it keeps the source client's detector.
     """
     out: dict[str, dict] = {}
     # 'source' scaling is the faithful "ship the pipeline" semantics; fall back to 'target' (the diagonal is identical
     # in both modes) when the raw features needed for 'source' were not available.
     local = (cells.get("local_only") or {}).get("source") or (cells.get("local_only") or {}).get("target") or {}
     fed = (cells.get(strategy) or {}).get("source") or (cells.get(strategy) or {}).get("target") or {}
-    for held_out, res in (loco.get(strategy) or {}).items():
-        row: dict[str, dict] = {"fed_loco": {k: (res.get("metrics") or {}).get(k, float("nan")) for k in keys}}
+    loco_rows = loco.get(strategy) or {}
+    for held_out in [h for h in dict.fromkeys(list(loco_rows) + list(ae_transfer or {}))]:
+        row: dict[str, dict] = {}
+        if held_out in loco_rows:
+            row["fed_loco"] = {k: (loco_rows[held_out].get("metrics") or {}).get(k, float("nan")) for k in keys}
+        if ae_transfer and held_out in ae_transfer:
+            row["local_ae_transfer"] = {k: (ae_transfer[held_out].get("mean") or {}).get(k, float("nan")) for k in keys}
         if held_out in local and held_out in local[held_out]:
             row["local_own"] = {k: local[held_out][held_out].get(k, float("nan")) for k in keys}
             others = [local[s][held_out] for s in local if s != held_out and held_out in local[s]]
             if others:
-                row["local_zero_shot"] = {k: _finite_mean(c.get(k) for c in others) for k in keys}
+                row["local_zero_shot"] = {k: finite_mean(c.get(k) for c in others) for k in keys}
         if held_out in fed and held_out in fed[held_out]:
             row["fed_all5"] = {k: fed[held_out][held_out].get(k, float("nan")) for k in keys}
         out[held_out] = row
@@ -118,7 +127,8 @@ def _matrix_table(matrix: Mapping[str, Mapping[str, Mapping]], key: str, clients
 
 
 def render_markdown(cells: Mapping[str, Mapping[str, Mapping]], loco: Optional[Mapping[str, Mapping]] = None,
-                    *, clients: Sequence[str], meta: Optional[Mapping[str, Any]] = None) -> str:
+                    *, clients: Sequence[str], meta: Optional[Mapping[str, Any]] = None,
+                    ae_transfer: Optional[Mapping[str, Mapping]] = None) -> str:
     summary = summarise(cells)
     meta = dict(meta or {})
     L = ["# FedGuard AI - Cross-client Generalisation Study (Phase 5)", ""]
@@ -155,22 +165,35 @@ def render_markdown(cells: Mapping[str, Mapping[str, Mapping]], loco: Optional[M
             L += _matrix_table(matrix, "fpr", clients) + ["", "**TPR @ 5 % FPR** (threshold-free)", ""]
             L += _matrix_table(matrix, "tpr_at_5pct_fpr", clients) + ["", "**TPR @ 1 % FPR** (threshold-free)", ""]
             L += _matrix_table(matrix, "tpr_at_1pct_fpr", clients) + [""]
-    for strategy, per_client in (loco or {}).items():
-        table = loco_comparison(cells, {strategy: per_client}, strategy)
+    strategies = list(loco or {}) or (["fedavg"] if ae_transfer else [])
+    for strategy in strategies:
+        table = loco_comparison(cells, {strategy: (loco or {}).get(strategy, {})}, strategy, ae_transfer=ae_transfer)
         if not table:
             continue
-        L += [f"## Leave-one-client-out - {strategy}", "",
+        present = [sys_ for sys_ in LOCO_SYSTEMS if any(sys_ in row for row in table.values())]
+        L += [f"## Onboarding a new client - {strategy}", "",
               "`fed_loco` = global autoencoder trained WITHOUT the held-out client (only its detector/thresholds use that "
               "client's Normal data); `fed_all5` = same strategy trained on all five clients; `local_own` = autoencoder "
               "trained on the client's own data; `local_zero_shot` = other clients' local pipelines deployed on it "
-              "(mean over sources).", ""]
+              "(source detector and thresholds kept; mean over sources); `local_ae_transfer` = the autoencoder of "
+              "another client's local model with the detector/thresholds refit on the held-out client's Normal data "
+              "(mean over the other clients) - **the like-for-like baseline of `fed_loco`**.", ""]
         for key in ("fpr", "tpr_at_1pct_fpr", "tpr_at_5pct_fpr", "roc_auc", "f1"):
-            L += [f"**{key}**", "", "| held-out client | " + " | ".join(LOCO_SYSTEMS) + " |",
-                  "|---|" + "---:|" * len(LOCO_SYSTEMS)]
+            L += [f"**{key}**", "", "| held-out client | " + " | ".join(present) + " |", "|---|" + "---:|" * len(present)]
             for held_out, row in table.items():
-                L.append(f"| {held_out} | " + " | ".join(_fmt(key, (row.get(s) or {}).get(key)) for s in LOCO_SYSTEMS) + " |")
-            means = [_fmt(key, _finite_mean((row.get(s) or {}).get(key) for row in table.values())) for s in LOCO_SYSTEMS]
+                L.append(f"| {held_out} | " + " | ".join(_fmt(key, (row.get(s_) or {}).get(key)) for s_ in present) + " |")
+            means = [_fmt(key, finite_mean((row.get(s_) or {}).get(key) for row in table.values())) for s_ in present]
             L += ["| **mean** | " + " | ".join(f"**{m}**" for m in means) + " |", ""]
+        if all("fed_loco" in r and "local_ae_transfer" in r for r in table.values()):
+            L += ["**fed_loco minus local_ae_transfer** (same detector/threshold recipe; only the autoencoder differs)", "",
+                  "| metric | mean diff | clients where fed_loco is higher |", "|---|---:|---:|"]
+            for key in ("tpr_at_1pct_fpr", "tpr_at_5pct_fpr", "roc_auc"):
+                d = [r["fed_loco"][key] - r["local_ae_transfer"][key] for r in table.values()
+                     if math.isfinite(r["fed_loco"][key]) and math.isfinite(r["local_ae_transfer"][key])]
+                if d:
+                    txt = f"{100 * float(np.mean(d)):+.1f} pts" if key in PERCENT_KEYS else f"{float(np.mean(d)):+.4f}"
+                    L.append(f"| {key} | {txt} | {sum(x > 0 for x in d)}/{len(d)} |")
+            L.append("")
     L += ["## Caveats", "",
           "* A single seed: differences of a few points are within the seed-to-seed noise measured in the multi-seed "
           "report (federated F1 std up to ~0.09). Treat only large, consistent gaps as findings.",
