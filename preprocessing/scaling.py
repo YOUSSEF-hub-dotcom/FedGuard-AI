@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, RobustScaler
 
@@ -37,10 +37,39 @@ def signed_expm1(x):
     return np.sign(x) * np.expm1(np.abs(x))
 
 
-def build_scaler(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRANSFORM) -> BaseEstimator:
+class RobustStdScaler(BaseEstimator, TransformerMixin):
+    """``RobustScaler`` (median / IQR) that falls back to the standard deviation for zero-IQR features.
+
+    Identical to :class:`sklearn.preprocessing.RobustScaler` for every feature whose inter-quartile range is > 0.
+    For zero-inflated features (IQR == 0, e.g. Idle*/Active*) sklearn would use scale 1 and leave their log-scale
+    magnitude untouched; here the scale is ``max(std, std_floor)`` so such a feature carries unit-ish variance
+    like every other feature, and a feature that is almost always constant cannot be amplified without bound.
+    """
+
+    def __init__(self, std_floor: float = config.ZERO_IQR_STD_FLOOR):
+        self.std_floor = std_floor
+
+    def fit(self, X, y=None):
+        X = np.asarray(X, dtype=np.float64)
+        q1, q3 = np.percentile(X, [25.0, 75.0], axis=0)
+        iqr = q3 - q1
+        self.center_ = np.median(X, axis=0)
+        self.fallback_mask_ = iqr <= 10 * np.finfo(np.float64).eps
+        self.scale_ = np.where(self.fallback_mask_, np.maximum(X.std(axis=0), self.std_floor), iqr)
+        return self
+
+    def transform(self, X):
+        return (np.asarray(X, dtype=np.float64) - self.center_) / self.scale_
+
+    def inverse_transform(self, X):
+        return np.asarray(X, dtype=np.float64) * self.scale_ + self.center_
+
+
+def build_scaler(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRANSFORM,
+                 std_fallback: bool = config.ROBUST_STD_FALLBACK) -> BaseEstimator:
     """Instantiate a fresh, unfitted scaler (``robust`` or ``minmax``), optionally behind a signed log1p."""
     if name == "robust":
-        base: BaseEstimator = RobustScaler()
+        base: BaseEstimator = RobustStdScaler() if std_fallback else RobustScaler()
     elif name == "minmax":
         base = MinMaxScaler()
     else:
@@ -53,9 +82,11 @@ def build_scaler(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRAN
     ])
 
 
-def scaler_label(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRANSFORM) -> str:
+def scaler_label(name: str = config.SCALER_NAME, log1p: bool = config.LOG1P_TRANSFORM,
+                 std_fallback: bool = config.ROBUST_STD_FALLBACK) -> str:
     """Human-readable scaler description stored in ``stats.json``."""
-    return f"log1p+{name}" if log1p else name
+    label = f"{name}+stdfallback" if (name == "robust" and std_fallback) else name
+    return f"log1p+{label}" if log1p else label
 
 
 def scale_client_splits(
@@ -88,11 +119,29 @@ def scale_client_splits(
     return scaled, scaler
 
 
+def variance_concentration(X: np.ndarray, feature_cols: List[str], top: int = 8) -> dict:
+    """How concentrated the (scaled) training variance is: share held by the ``top`` highest-variance features.
+
+    A healthy scaling keeps this close to its fair share ``top / n_features``; before the zero-IQR fix the 8
+    Idle*/Active* features held ~89 % of the variance.
+    """
+    var = np.asarray(X, dtype=np.float64).var(axis=0)
+    top = int(min(top, len(feature_cols)))
+    total = float(var.sum())
+    order = np.argsort(-var)[:top]
+    return {"top": top, "top_share": float(var[order].sum() / total) if total > 0 else float("nan"),
+            "fair_share": float(top / len(feature_cols)),
+            "top_features": [{"feature": feature_cols[i], "variance": float(var[i])} for i in order],
+            "mean_variance": float(var.mean())}
+
+
 def compute_client_stats(client: str, family: str, scaled: Splits,
                          feature_cols: List[str], scaler_name: str) -> dict:
     """Row counts, class distribution and per-feature min/max/median per split."""
     stats: dict = {"client": client, "attack_family": family, "scaler": scaler_name,
                    "n_features": len(feature_cols), "splits": {}}
+    if "train" in scaled:
+        stats["train_variance"] = variance_concentration(scaled["train"][feature_cols].to_numpy(), feature_cols)
     for split, df in scaled.items():
         X = df[feature_cols].to_numpy()
         n_atk = int((df[config.Y_COL] == 1).sum())

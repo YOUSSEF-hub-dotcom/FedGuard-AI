@@ -283,3 +283,18 @@ separates the family from Normal). Output: `<eval-dir>\explain\<client>\explain_
 `explain.scores.top_reconstruction_contributors` gives a millisecond per-flow explanation (no SHAP) for serving.
 PermutationExplainer is used because KernelExplainer's feature ranking was not reproducible on this non-smooth score
 (Spearman 0.37 vs 0.98 between repeats).
+
+## Scaling A/B (zero-IQR fallback)
+
+`RobustScaler` divides by the IQR, which is 0 for zero-inflated features (Idle*/Active*: >75 % exact zeros), so sklearn
+silently uses scale 1 and 8 features held ~89 % of the scaled training variance (fair share 13 %). `ROBUST_STD_FALLBACK`
+(default `True`) divides such features by `max(std, ZERO_IQR_STD_FLOOR)`; features with IQR > 0 are unchanged, and
+`ROBUST_STD_FALLBACK = False` reproduces the previous data exactly. `stats.json` of every client now reports
+`train_variance` (share of the variance held by the 8 highest-variance features). To compare without touching the
+existing results, write the new data and runs to separate directories:
+
+```powershell
+python -m preprocessing.run_pipeline --stage partition --clients-dir data\clients_v2
+python -m evaluation.experiments --run --device auto --seed 42 --skip-dp --clients-dir data\clients_v2 --eval-dir "evaluation\runs_v2\seed_42"
+python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluation\runs_v2   # after >= 3 seeds
+```

@@ -305,3 +305,70 @@ def test_partition_is_deterministic(cleaned):
     for c in CLIENTS:
         for s in SPLITS:
             pd.testing.assert_frame_equal(a[c][s], b[c][s])
+
+
+# --------------------------------------------------------------------------- #
+# Zero-IQR fallback (RobustStdScaler)
+# --------------------------------------------------------------------------- #
+def _zero_inflated(n=4000, seed=0, d=20, k=4):
+    """d features: the first k are 80 % exact zeros with heavy-tailed positive values, the rest are continuous."""
+    rng = np.random.default_rng(seed)
+    X = rng.normal(0, 1, (n, d))
+    X[:, :k] = np.where(rng.random((n, k)) < 0.8, 0.0, rng.lognormal(6, 3, (n, k)))      # raw values up to ~1e8
+    return X
+
+
+def test_robust_std_scaler_equals_sklearn_where_iqr_positive_and_uses_std_otherwise():
+    from sklearn.preprocessing import RobustScaler
+    from preprocessing.scaling import RobustStdScaler
+    X = _zero_inflated()
+    mine, ref = RobustStdScaler().fit(X), RobustScaler().fit(X)
+    ok = ~mine.fallback_mask_
+    assert mine.fallback_mask_[:4].all() and not mine.fallback_mask_[4:].any()
+    np.testing.assert_allclose(mine.transform(X)[:, ok], ref.transform(X)[:, ok], rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(mine.scale_[:4], np.maximum(X[:, :4].std(axis=0), config.ZERO_IQR_STD_FLOOR))
+    assert (ref.scale_[:4] == 1.0).all()                                  # what sklearn silently did before
+
+
+def test_std_floor_bounds_amplification_of_nearly_constant_features():
+    from preprocessing.scaling import RobustStdScaler
+    X = np.zeros((1000, 2)); X[0, 0] = 1.0                                # one non-zero in 1000 rows, std ~0.03
+    Z = RobustStdScaler(std_floor=0.1).fit(X).transform(X)
+    assert np.abs(Z).max() <= 1.0 / 0.1 + 1e-9 and np.isfinite(Z).all()   # divided by the floor, not by 0.03 / 0
+
+
+def test_robust_std_scaler_inverse_roundtrip_and_pickle(tmp_path):
+    from preprocessing.scaling import RobustStdScaler
+    X = _zero_inflated()
+    s = RobustStdScaler().fit(X)
+    np.testing.assert_allclose(s.inverse_transform(s.transform(X)), X, rtol=1e-9, atol=1e-9)
+    joblib.dump(s, tmp_path / "s.joblib")
+    np.testing.assert_allclose(joblib.load(tmp_path / "s.joblib").transform(X), s.transform(X))
+
+
+def test_zero_inflated_features_no_longer_dominate_the_scaled_variance():
+    from preprocessing.scaling import build_scaler, variance_concentration
+    X = _zero_inflated(k=4)
+    names = [f"f{i}" for i in range(X.shape[1])]
+    before = variance_concentration(build_scaler("robust", log1p=True, std_fallback=False).fit_transform(X), names, top=4)
+    after = variance_concentration(build_scaler("robust", log1p=True, std_fallback=True).fit_transform(X), names, top=4)
+    assert before["top_share"] > 3 * before["fair_share"]                  # the pre-fix situation (~0.84 vs fair 0.20)
+    assert after["top_share"] < 0.5 and after["top_share"] < 0.6 * before["top_share"]
+
+
+def test_build_scaler_switch_and_label():
+    from sklearn.preprocessing import RobustScaler
+    from preprocessing.scaling import RobustStdScaler, build_scaler, scaler_label
+    assert isinstance(build_scaler("robust", log1p=False, std_fallback=True), RobustStdScaler)
+    assert isinstance(build_scaler("robust", log1p=False, std_fallback=False), RobustScaler)
+    assert scaler_label("robust", True, True) == "log1p+robust+stdfallback" and scaler_label("robust", True, False) == "log1p+robust"
+    assert config.ROBUST_STD_FALLBACK is True
+
+
+def test_client_stats_report_train_variance_concentration(pipeline):
+    for c in CLIENTS:
+        st = json.loads((pipeline["clients"] / c / "stats.json").read_text())
+        tv = st["train_variance"]
+        top = min(8, st["n_features"])
+        assert 0.0 < tv["top_share"] <= 1.0 and tv["fair_share"] == pytest.approx(top / st["n_features"])
+        assert len(tv["top_features"]) == top and "stdfallback" in st["scaler"]

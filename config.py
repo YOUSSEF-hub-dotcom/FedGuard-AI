@@ -111,6 +111,13 @@ SCALER_NAME: Final[str] = "robust"        # "robust" | "minmax"
 # consumer that calls ``scaler.transform`` gets it automatically). CICIDS2017 features are extremely
 # heavy-tailed (max raw ~2e9): without it ~4.7 % of Normal and ~9 % of attack cells hit the old
 # clip=100 bound and the autoencoder MSE is dominated by those saturated cells.
+# RobustScaler divides by the IQR, which is 0 for zero-inflated features (Idle*/Active*, many flag counts: >75 % of the
+# flows are exactly 0) and sklearn then silently uses scale 1. After log1p those features still reach ~17 while every
+# other feature has unit-ish spread, so 8 Idle/Active features held 89 % of the total variance (fair share 13 %) and
+# dominated the autoencoder loss, its latent space and the kNN/DBSCAN distances. With this switch a zero-IQR feature
+# is divided by max(std, ZERO_IQR_STD_FLOOR) instead; features with IQR > 0 are unchanged.
+ROBUST_STD_FALLBACK: Final[bool] = True
+ZERO_IQR_STD_FLOOR: Final[float] = 0.1
 LOG1P_TRANSFORM: Final[bool] = True
 # After log1p+robust the train max is ~47 and the 99.9th percentile ~18, so 20 clips ~0 % of cells.
 SCALED_CLIP: Final[Optional[float]] = 20.0

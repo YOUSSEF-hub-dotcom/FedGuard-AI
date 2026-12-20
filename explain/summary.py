@@ -128,8 +128,12 @@ def render_markdown(results: Mapping[str, Any]) -> str:
         L.append("")
     L += ["## How to read this", "",
           "* A family whose **best single-feature AUC is low** and whose **top SHAP features overlap strongly with Normal's** "
-          "does not stand out in the flow statistics the detector sees: it is hard for *any* flow-level detector, "
-          "not merely badly tuned.",
+          "does not stand out in the flow statistics the detector sees. The overlap column is only informative when "
+          "Normal's own top features are not globally dominant: if the SAME few features top every group (as happens when a "
+          "handful of high-variance features dominate the scaled space, see `train_variance` in each client's `stats.json`), "
+          "the overlap is high for every family, detected or not, and says nothing.",
+          "* A high single-feature AUC does not mean the family is an *outlier*: AUC measures a direction learned from labels, "
+          "while a Normal-only detector can only flag flows far from the Normal bulk.",
           "* SHAP and reconstruction rankings that **disagree** point to the cluster (latent-distance) component "
           "driving the score rather than the reconstruction error.",
           "* Attributions describe the model, not causality: correlated flow features share credit.", ""]
