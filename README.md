@@ -298,3 +298,9 @@ python -m preprocessing.run_pipeline --stage partition --clients-dir data\client
 python -m evaluation.experiments --run --device auto --seed 42 --skip-dp --clients-dir data\clients_v2 --eval-dir "evaluation\runs_v2\seed_42"
 python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluation\runs_v2   # after >= 3 seeds
 ```
+
+```powershell
+# Compare two multi-seed summaries (e.g. before / after the scaling change) with paired noise-aware verdicts
+python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluation\runs_v2
+python -m evaluation.compare_runs --a evaluation --b evaluation\runs_v2 --label-a "old scaling" --label-b "std fallback"
+```

@@ -24,3 +24,7 @@ privacy/artifacts/*
 
 # Multi-seed raw run outputs (models, histories); only the aggregated report is tracked
 evaluation/runs/
+
+# A/B runs and the alternative client data (scaling experiments); only aggregated reports are tracked
+evaluation/runs_*/
+data/clients_*/
