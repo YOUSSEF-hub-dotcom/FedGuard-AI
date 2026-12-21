@@ -1,0 +1,49 @@
+# Alert rules for the FedGuard API. No labels exist in production, so these watch proxies:
+#  * flag rate vs the 5 % the detector is calibrated to flag on NORMAL traffic (attack OR environment shift),
+#  * PSI of the scaled inputs vs the training reference (environment shift),
+#  * latency and availability.
+groups:
+  - name: fedguard
+    rules:
+      - alert: FedGuardApiDown
+        expr: up{job="fedguard-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "FedGuard API is down"
+
+      - alert: FedGuardFlagRateHigh
+        expr: fedguard_flag_rate > 3 * on() group_left() fedguard_target_flag_rate and fedguard_window_flows > 500
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.client }} flags {{ $value | humanizePercentage }} of recent flows (calibrated for ~5% on normal traffic)"
+          description: "Either an attack is in progress or the environment shifted. Check fedguard_feature_psi_max for the same client: high PSI suggests recalibrating the threshold on this site."
+
+      - alert: FedGuardFeatureDrift
+        expr: fedguard_feature_psi_max > 0.25
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.client }}: input drift (max PSI {{ $value | printf \"%.2f\" }})"
+          description: "Recent scaled inputs differ significantly from the training reference. Thresholds calibrated on the old distribution no longer hold (cross-client study: FPR roughly doubles after a distribution change)."
+
+      - alert: FedGuardNoDriftReference
+        expr: fedguard_drift_reference_loaded == 0
+        for: 30m
+        labels: {severity: info}
+        annotations:
+          summary: "{{ $labels.client }} has no drift reference (run python -m monitoring.build_reference)"
+
+      - alert: FedGuardHighLatency
+        expr: histogram_quantile(0.95, sum(rate(fedguard_predict_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 scoring latency above 500 ms"
+
+      - alert: FedGuardServerErrors
+        expr: increase(fedguard_predict_errors_total{kind="server"}[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Predict requests are failing with server errors"

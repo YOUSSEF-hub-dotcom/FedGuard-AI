@@ -360,6 +360,12 @@ class InferenceService:
         rec = output["anomaly_score"]
         severity_counts = {severity: int(np.sum(output["severity"] == severity))
                            for severity in ("NORMAL", "MEDIUM", "HIGH")}
+        monitor = getattr(self, "monitor", None)
+        if monitor is not None:
+            try:
+                monitor.observe(name, X, output, latency_ms)
+            except Exception:               # monitoring must never break inference
+                logger.exception("monitoring hook failed")
         return {
             "client_id": name, "model_version": bundle["model_version"],
             "artifact_mode": bundle["artifact_mode"], "predictions": predictions,

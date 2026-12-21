@@ -1,0 +1,823 @@
+diff --git a/.dockerignore b/.dockerignore
+new file mode 100644
+index 0000000..309c20b
+--- /dev/null
++++ b/.dockerignore
+@@ -0,0 +1,16 @@
++.git
++.gitignore
++fedguard_venv/
++**/__pycache__/
++**/*.pyc
++.pytest_cache/
++data/
++evaluation/
++federated/
++privacy/
++tests/
++docs/
++*.pptx
++*.png
++*.md
++!README.md
+diff --git a/Dockerfile b/Dockerfile
+new file mode 100644
+index 0000000..c7650b4
+--- /dev/null
++++ b/Dockerfile
+@@ -0,0 +1,31 @@
++# FedGuard AI - inference API + dashboard (CPU). Model artifacts and client data are NOT baked in:
++# mount them as volumes (see docker-compose.yml) so the image stays small and artifacts stay private.
++FROM python:3.11-slim
++
++ENV PYTHONDONTWRITEBYTECODE=1 \
++    PYTHONUNBUFFERED=1 \
++    PIP_NO_CACHE_DIR=1 \
++    FEDGUARD_DEVICE=cpu
++
++WORKDIR /app
++
++COPY requirements-serving.txt .
++RUN pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu \
++ && pip install -r requirements-serving.txt
++
++# Only what the API/dashboard import (backend -> models/preprocessing/monitoring/config).
++COPY config.py ./
++COPY backend ./backend
++COPY dashboard ./dashboard
++COPY models ./models
++COPY preprocessing ./preprocessing
++COPY monitoring ./monitoring
++
++RUN useradd --create-home --uid 10001 fedguard && chown -R fedguard /app
++USER fedguard
++
++EXPOSE 8000 8501
++HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
++  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"
++
++CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+diff --git a/README.md b/README.md
+index 6588e74..920a03c 100644
+--- a/README.md
++++ b/README.md
+@@ -304,3 +304,23 @@ python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluati
+ python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluation\runs_v2
+ python -m evaluation.compare_runs --a evaluation --b evaluation\runs_v2 --label-a "old scaling" --label-b "std fallback"
+ ```
++
++## Serving, Docker and monitoring
++
++```powershell
++# 1) drift reference per client (scaled Normal training rows -> quantile bins), stored next to the model artifacts
++python -m monitoring.build_reference --clients-dir data\clients_v2 --artifacts-dir evaluation\runs_v2\seed_42\artifacts\local_only
++
++# 2) run API + dashboard + Prometheus (artifacts/data are mounted, not baked into the image)
++docker compose up --build          # API :8000 (/docs, /health, /metrics), dashboard :8501, Prometheus :9090
++# serve a different run:
++$env:FEDGUARD_ARTIFACTS="evaluation/runs/seed_42/artifacts/local_only"; $env:FEDGUARD_CLIENTS="data/clients"; docker compose up
++```
++
++`/metrics` (Prometheus) exposes request/latency/error counters, flows scored and flagged per client and severity, the
++**rolling flag rate** (the detector is calibrated to flag ~5 % of NORMAL traffic, so a much higher rate means attack or
++environment shift; it is *not* an FPR), the rolling hybrid-score p95 and the **PSI of every scaled input feature** against
++the training reference. `monitoring/alerts.yml` ships rules for API down, flag rate > 3x target, PSI > 0.25, latency, server
++errors and a missing drift reference. Monitoring is optional (`FEDGUARD_MONITORING=0`, or no `prometheus-client`) and a
++monitoring failure never fails a prediction. The image contains only what the API/dashboard import (see `Dockerfile`);
++the TLS-audit panel of the dashboard needs `privacy/` and shows a validation error inside the container.
+diff --git a/backend/main.py b/backend/main.py
+index cf6d38f..c4e7550 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -1,14 +1,41 @@
+ """FedGuard AI FastAPI application factory and ASGI entry point.
+ 
+ Run with ``uvicorn backend.main:app --reload`` from the repository root.
++
++Environment (all optional; used by the Docker image): ``FEDGUARD_CLIENTS_DIR``, ``FEDGUARD_ARTIFACTS_DIR``,
++``FEDGUARD_FED_ARTIFACTS_DIR``, ``FEDGUARD_EVALUATION_DIR``, ``FEDGUARD_SCHEMA_PATH``, ``FEDGUARD_DEVICE``,
++``FEDGUARD_ALERT_LOG`` and ``FEDGUARD_MONITORING=0`` to disable the Prometheus ``/metrics`` endpoint.
+ """
+ from __future__ import annotations
+ 
+-from fastapi import FastAPI
++import logging
++import os
++from pathlib import Path
++
++from fastapi import FastAPI, HTTPException
++from fastapi.responses import Response
+ 
+ from backend.routes.api import router
+ from backend.services.inference_service import InferenceService
+ 
++logger = logging.getLogger("fedguard.api")
++
++
++def _env_path(name: str) -> Path | None:
++    value = os.getenv(name)
++    return Path(value) if value else None
++
++
++def _build_monitor(service: InferenceService):
++    if os.getenv("FEDGUARD_MONITORING", "1").lower() in {"0", "false", "no"}:
++        return None
++    try:
++        from monitoring.runtime import RuntimeMonitor
++        return RuntimeMonitor(service.features, service.artifacts_dir)
++    except ImportError as exc:            # prometheus_client not installed: serve without metrics
++        logger.warning("monitoring disabled (%s)", exc)
++        return None
++
+ 
+ def create_app(inference_service: InferenceService | None = None) -> FastAPI:
+     app = FastAPI(
+@@ -16,8 +43,22 @@ def create_app(inference_service: InferenceService | None = None) -> FastAPI:
+         description="Client-isolated federated network intrusion detection inference and monitoring API.",
+         version="1.0.0",
+     )
+-    app.state.inference_service = inference_service or InferenceService()
++    service = inference_service or InferenceService(
++        clients_dir=_env_path("FEDGUARD_CLIENTS_DIR"), artifacts_dir=_env_path("FEDGUARD_ARTIFACTS_DIR"),
++        fed_artifacts_dir=_env_path("FEDGUARD_FED_ARTIFACTS_DIR"), evaluation_dir=_env_path("FEDGUARD_EVALUATION_DIR"),
++        schema_path=_env_path("FEDGUARD_SCHEMA_PATH"))
++    monitor = _build_monitor(service)
++    service.monitor = monitor
++    app.state.inference_service = service
++    app.state.monitor = monitor
+     app.include_router(router)
++
++    @app.get("/metrics", include_in_schema=False)
++    def metrics() -> Response:
++        if monitor is None:
++            raise HTTPException(status_code=404, detail="monitoring disabled")
++        return Response(monitor.render(), media_type=monitor.content_type)
++
+     return app
+ 
+ 
+diff --git a/backend/routes/api.py b/backend/routes/api.py
+index 3441fbf..6674d5b 100644
+--- a/backend/routes/api.py
++++ b/backend/routes/api.py
+@@ -24,6 +24,12 @@ def _service(request: Request):
+     return request.app.state.inference_service
+ 
+ 
++def _count_error(request: Request, kind: str) -> None:
++    monitor = getattr(request.app.state, "monitor", None)
++    if monitor is not None:
++        monitor.record_error(kind)
++
++
+ @router.get("/health", response_model=HealthResponse)
+ async def health(request: Request):
+     return await run_in_threadpool(_service(request).health)
+@@ -44,8 +50,10 @@ async def predict(payload: FlowBatchRequest, request: Request):
+             result["traffic_source"] = "request_flows"
+         return result
+     except (ValueError, FileNotFoundError) as exc:
++        _count_error(request, "client")
+         raise HTTPException(status_code=422, detail=str(exc)) from exc
+     except Exception as exc:  # fail closed; never return partial inference payloads
++        _count_error(request, "server")
+         raise HTTPException(status_code=500, detail=f"inference failed: {type(exc).__name__}") from exc
+ 
+ 
+diff --git a/backend/services/inference_service.py b/backend/services/inference_service.py
+index 09ecb5e..3b6205c 100644
+--- a/backend/services/inference_service.py
++++ b/backend/services/inference_service.py
+@@ -360,6 +360,12 @@ class InferenceService:
+         rec = output["anomaly_score"]
+         severity_counts = {severity: int(np.sum(output["severity"] == severity))
+                            for severity in ("NORMAL", "MEDIUM", "HIGH")}
++        monitor = getattr(self, "monitor", None)
++        if monitor is not None:
++            try:
++                monitor.observe(name, X, output, latency_ms)
++            except Exception:               # monitoring must never break inference
++                logger.exception("monitoring hook failed")
+         return {
+             "client_id": name, "model_version": bundle["model_version"],
+             "artifact_mode": bundle["artifact_mode"], "predictions": predictions,
+diff --git a/docker-compose.yml b/docker-compose.yml
+new file mode 100644
+index 0000000..57ef2d2
+--- /dev/null
++++ b/docker-compose.yml
+@@ -0,0 +1,53 @@
++# docker compose up --build
++#   API        http://localhost:8000   (/docs, /health, /metrics)
++#   Dashboard  http://localhost:8501
++#   Prometheus http://localhost:9090   (alerts: monitoring/alerts.yml)
++#
++# Point the volumes at the run you want to serve. Defaults serve the seed-42 run trained on data/clients_v2:
++#   FEDGUARD_ARTIFACTS=evaluation/runs_v2/seed_42/artifacts/local_only  FEDGUARD_CLIENTS=data/clients_v2
++# Build the drift reference once (it is read from <artifacts>/<client>/drift_reference.json):
++#   python -m monitoring.build_reference --clients-dir data\clients_v2 --artifacts-dir evaluation\runs_v2\seed_42\artifacts\local_only
++x-fedguard-env: &fedguard-env
++  FEDGUARD_ARTIFACTS_DIR: /srv/artifacts
++  FEDGUARD_CLIENTS_DIR: /srv/clients
++  FEDGUARD_SCHEMA_PATH: /srv/schema/feature_schema.json
++  FEDGUARD_EVALUATION_DIR: /srv/evaluation
++  FEDGUARD_ALERT_LOG: /srv/alerts/alerts.jsonl
++
++services:
++  api:
++    build: .
++    image: fedguard-ai:latest
++    environment: *fedguard-env
++    ports: ["8000:8000"]
++    volumes:
++      - ${FEDGUARD_ARTIFACTS:-./evaluation/runs_v2/seed_42/artifacts/local_only}:/srv/artifacts:rw
++      - ${FEDGUARD_CLIENTS:-./data/clients_v2}:/srv/clients:ro
++      - ./data/processed/feature_schema.json:/srv/schema/feature_schema.json:ro
++      - ${FEDGUARD_EVALUATION:-./evaluation/runs_v2/seed_42}:/srv/evaluation:ro
++      - fedguard-alerts:/srv/alerts
++    restart: unless-stopped
++
++  dashboard:
++    image: fedguard-ai:latest
++    command: ["streamlit", "run", "dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
++    environment:
++      FEDGUARD_API_URL: http://api:8000
++    ports: ["8501:8501"]
++    depends_on: [api]
++    restart: unless-stopped
++
++  prometheus:
++    image: prom/prometheus:v2.55.1
++    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
++    volumes:
++      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
++      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
++      - prometheus-data:/prometheus
++    ports: ["9090:9090"]
++    depends_on: [api]
++    restart: unless-stopped
++
++volumes:
++  fedguard-alerts:
++  prometheus-data:
+diff --git a/monitoring/__init__.py b/monitoring/__init__.py
+new file mode 100644
+index 0000000..982480b
+--- /dev/null
++++ b/monitoring/__init__.py
+@@ -0,0 +1 @@
++"""Runtime monitoring for the FedGuard detector: input-drift (PSI) and Prometheus metrics."""
+diff --git a/monitoring/alerts.yml b/monitoring/alerts.yml
+new file mode 100644
+index 0000000..806d0f1
+--- /dev/null
++++ b/monitoring/alerts.yml
+@@ -0,0 +1,49 @@
++# Alert rules for the FedGuard API. No labels exist in production, so these watch proxies:
++#  * flag rate vs the 5 % the detector is calibrated to flag on NORMAL traffic (attack OR environment shift),
++#  * PSI of the scaled inputs vs the training reference (environment shift),
++#  * latency and availability.
++groups:
++  - name: fedguard
++    rules:
++      - alert: FedGuardApiDown
++        expr: up{job="fedguard-api"} == 0
++        for: 2m
++        labels: {severity: critical}
++        annotations:
++          summary: "FedGuard API is down"
++
++      - alert: FedGuardFlagRateHigh
++        expr: fedguard_flag_rate > 3 * on() group_left() fedguard_target_flag_rate and fedguard_window_flows > 500
++        for: 10m
++        labels: {severity: warning}
++        annotations:
++          summary: "{{ $labels.client }} flags {{ $value | humanizePercentage }} of recent flows (calibrated for ~5% on normal traffic)"
++          description: "Either an attack is in progress or the environment shifted. Check fedguard_feature_psi_max for the same client: high PSI suggests recalibrating the threshold on this site."
++
++      - alert: FedGuardFeatureDrift
++        expr: fedguard_feature_psi_max > 0.25
++        for: 15m
++        labels: {severity: warning}
++        annotations:
++          summary: "{{ $labels.client }}: input drift (max PSI {{ $value | printf \"%.2f\" }})"
++          description: "Recent scaled inputs differ significantly from the training reference. Thresholds calibrated on the old distribution no longer hold (cross-client study: FPR roughly doubles after a distribution change)."
++
++      - alert: FedGuardNoDriftReference
++        expr: fedguard_drift_reference_loaded == 0
++        for: 30m
++        labels: {severity: info}
++        annotations:
++          summary: "{{ $labels.client }} has no drift reference (run python -m monitoring.build_reference)"
++
++      - alert: FedGuardHighLatency
++        expr: histogram_quantile(0.95, sum(rate(fedguard_predict_latency_seconds_bucket[5m])) by (le)) > 0.5
++        for: 10m
++        labels: {severity: warning}
++        annotations:
++          summary: "p95 scoring latency above 500 ms"
++
++      - alert: FedGuardServerErrors
++        expr: increase(fedguard_predict_errors_total{kind="server"}[10m]) > 0
++        labels: {severity: warning}
++        annotations:
++          summary: "Predict requests are failing with server errors"
+diff --git a/monitoring/build_reference.py b/monitoring/build_reference.py
+new file mode 100644
+index 0000000..2cb1ad3
+--- /dev/null
++++ b/monitoring/build_reference.py
+@@ -0,0 +1,44 @@
++"""Build the per-client drift reference from the (scaled) Normal training split.
++
++    python -m monitoring.build_reference --clients-dir data\\clients_v2 --artifacts-dir evaluation\\runs_v2\\seed_42\\artifacts\\local_only
++
++Writes ``<artifacts-dir>/<client>/drift_reference.json`` for every client. Torch-free.
++"""
++from __future__ import annotations
++
++import argparse
++import json
++from pathlib import Path
++from typing import Optional, Sequence
++
++import pandas as pd
++
++import config
++from monitoring.drift import REFERENCE_NAME, build_reference, save_reference
++
++
++def build_for_client(client: str, clients_dir: Path, artifacts_dir: Path, schema_path: Path, bins: int = 10,
++                     max_rows: int = 200_000) -> Path:
++    names = list(json.loads(Path(schema_path).read_text(encoding="utf-8"))["features"])
++    train = pd.read_parquet(Path(clients_dir) / client / "train.parquet", columns=names)
++    if len(train) > max_rows:
++        train = train.sample(max_rows, random_state=config.RANDOM_SEED)
++    return save_reference(build_reference(train.to_numpy(), names, bins), Path(artifacts_dir) / client / REFERENCE_NAME)
++
++
++def main(argv: Optional[Sequence[str]] = None) -> int:
++    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    ap.add_argument("--clients-dir", default=str(config.CLIENTS_DIR))
++    ap.add_argument("--artifacts-dir", default=str(config.ARTIFACTS_DIR))
++    ap.add_argument("--schema", default=str(config.PROCESSED_DIR / config.FEATURE_SCHEMA_NAME))
++    ap.add_argument("--bins", type=int, default=10)
++    ap.add_argument("--clients", default=None, help="comma-separated (default: all five)")
++    a = ap.parse_args(argv)
++    for client in ([c for c in a.clients.split(",") if c] if a.clients else list(config.CLIENT_ATTACKS)):
++        path = build_for_client(client, Path(a.clients_dir), Path(a.artifacts_dir), Path(a.schema), a.bins)
++        print(f"wrote {path}")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/monitoring/drift.py b/monitoring/drift.py
+new file mode 100644
+index 0000000..e296431
+--- /dev/null
++++ b/monitoring/drift.py
+@@ -0,0 +1,79 @@
++"""Population-Stability-Index (PSI) drift detection on the SCALED input features (torch-free).
++
++A reference is built once per client from its Normal training rows (quantile bins + expected bin proportions) and
++stored as JSON next to the model artifacts. At runtime the proportions of a rolling window of scored flows are
++compared with it:  ``PSI = sum_i (a_i - e_i) * ln(a_i / e_i)``.  Common reading: < 0.1 stable, 0.1-0.25 moderate
++shift, > 0.25 significant shift.
++
++Zero-inflated features (Idle*/Active*, many flag counts) collapse several quantile edges onto the same value;
++duplicate edges are merged, so such a feature simply has fewer bins.
++"""
++from __future__ import annotations
++
++import json
++from pathlib import Path
++from typing import Mapping, Optional, Sequence
++
++import numpy as np
++
++REFERENCE_NAME = "drift_reference.json"
++PSI_EPS = 1e-4                      # proportion floor so empty bins do not give infinite PSI
++PSI_MODERATE, PSI_SIGNIFICANT = 0.10, 0.25
++
++
++def build_reference(X: np.ndarray, names: Sequence[str], bins: int = 10) -> dict:
++    """Quantile-bin reference of ``X`` (n, d): per feature the inner edges and the expected proportions."""
++    X = np.asarray(X, dtype=np.float64)
++    if X.ndim != 2 or X.shape[1] != len(names):
++        raise ValueError("X must be (n, len(names))")
++    if len(X) < bins * 10:
++        raise ValueError(f"need at least {bins * 10} reference rows")
++    qs = np.linspace(0.0, 1.0, bins + 1)[1:-1]
++    features = {}
++    for j, name in enumerate(names):
++        edges = np.unique(np.quantile(X[:, j], qs))
++        idx = np.searchsorted(edges, X[:, j], side="right")
++        expected = np.bincount(idx, minlength=len(edges) + 1) / len(X)
++        features[name] = {"edges": edges.tolist(), "expected": expected.tolist()}
++    return {"bins": bins, "n_reference": int(len(X)), "features": features}
++
++
++def feature_psi(entry: Mapping, x: np.ndarray) -> float:
++    """PSI of one feature column ``x`` against its reference ``entry``."""
++    edges = np.asarray(entry["edges"], dtype=np.float64)
++    expected = np.clip(np.asarray(entry["expected"], dtype=np.float64), PSI_EPS, None)
++    actual = np.bincount(np.searchsorted(edges, np.asarray(x, dtype=np.float64), side="right"),
++                         minlength=len(expected))[:len(expected)] / max(len(x), 1)
++    actual = np.clip(actual, PSI_EPS, None)
++    return float(np.sum((actual - expected) * np.log(actual / expected)))
++
++
++def drift_scores(reference: Mapping, X: np.ndarray, names: Sequence[str]) -> dict[str, float]:
++    """PSI of every feature of the window ``X`` (n, d)."""
++    X = np.asarray(X, dtype=np.float64)
++    if X.ndim != 2 or X.shape[1] != len(names):
++        raise ValueError("X must be (n, len(names))")
++    return {name: feature_psi(reference["features"][name], X[:, j]) for j, name in enumerate(names)}
++
++
++def summarise_drift(scores: Mapping[str, float], top: int = 5) -> dict:
++    """Max / mean PSI, how many features are above the thresholds, and the most drifted features."""
++    values = np.array(list(scores.values()), dtype=np.float64)
++    ordered = sorted(scores.items(), key=lambda kv: -kv[1])[:top]
++    return {"psi_max": float(values.max()), "psi_mean": float(values.mean()),
++            "n_moderate": int((values >= PSI_MODERATE).sum()), "n_significant": int((values >= PSI_SIGNIFICANT).sum()),
++            "top": [{"feature": k, "psi": float(v)} for k, v in ordered]}
++
++
++def save_reference(reference: Mapping, path: Path) -> Path:
++    path = Path(path)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_text(json.dumps(reference), encoding="utf-8")
++    return path
++
++
++def load_reference(path: Path) -> Optional[dict]:
++    try:
++        return json.loads(Path(path).read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return None
+diff --git a/monitoring/prometheus.yml b/monitoring/prometheus.yml
+new file mode 100644
+index 0000000..b72b052
+--- /dev/null
++++ b/monitoring/prometheus.yml
+@@ -0,0 +1,12 @@
++global:
++  scrape_interval: 15s
++  evaluation_interval: 30s
++
++rule_files:
++  - /etc/prometheus/alerts.yml
++
++scrape_configs:
++  - job_name: fedguard-api
++    metrics_path: /metrics
++    static_configs:
++      - targets: ["api:8000"]
+diff --git a/monitoring/runtime.py b/monitoring/runtime.py
+new file mode 100644
+index 0000000..b56fba3
+--- /dev/null
++++ b/monitoring/runtime.py
+@@ -0,0 +1,111 @@
++"""Prometheus metrics + rolling-window drift monitoring for the inference API.
++
++``RuntimeMonitor.observe`` is called by ``InferenceService.predict`` after every scored batch and never raises into the
++request path. Only the scaled feature rows and the scores are kept (in memory, bounded), never raw payloads.
++
++Reading the metrics (deployment has no labels):
++* ``fedguard_flag_rate`` is the share of recent flows flagged. The detector is calibrated to flag ``target_flag_rate``
++  (5 %) of NORMAL traffic, so a rate far above it means either attacks or a shifted environment - it is NOT an FPR.
++* ``fedguard_feature_psi*`` compares the recent scaled inputs with the training reference; a high PSI with a high flag
++  rate suggests environment drift (recalibrate the threshold on the new site), a high flag rate with low PSI suggests
++  real anomalous traffic.
++"""
++from __future__ import annotations
++
++import logging
++import threading
++from collections import deque
++from pathlib import Path
++from typing import Any, Mapping, Optional, Sequence
++
++import numpy as np
++
++import config
++from monitoring.drift import PSI_SIGNIFICANT, REFERENCE_NAME, drift_scores, load_reference, summarise_drift
++
++logger = logging.getLogger("fedguard.monitoring")
++LATENCY_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
++
++
++class RuntimeMonitor:
++    def __init__(self, features: Sequence[str], artifacts_dir: Path, *, window: int = 2000, min_window: int = 500,
++                 target_flag_rate: float = config.TARGET_FPR, registry: Any = None):
++        from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Gauge, Histogram, generate_latest
++        self.features = list(features)
++        self.artifacts_dir = Path(artifacts_dir)
++        self.window, self.min_window = int(window), int(min_window)
++        self.registry = registry or CollectorRegistry()
++        self.content_type = CONTENT_TYPE_LATEST
++        self._generate = generate_latest
++        r = self.registry
++        self.flows = Counter("fedguard_flows_scored_total", "Flows scored", ["client"], registry=r)
++        self.flagged = Counter("fedguard_flows_flagged_total", "Flows flagged, by severity", ["client", "severity"], registry=r)
++        self.errors = Counter("fedguard_predict_errors_total", "Failed predict requests", ["kind"], registry=r)
++        self.latency = Histogram("fedguard_predict_latency_seconds", "Scoring latency per request", buckets=LATENCY_BUCKETS, registry=r)
++        self.flag_rate = Gauge("fedguard_flag_rate", "Share of flows flagged in the rolling window", ["client"], registry=r)
++        self.target = Gauge("fedguard_target_flag_rate", "Share of NORMAL flows the detector is calibrated to flag", registry=r)
++        self.score_p95 = Gauge("fedguard_hybrid_score_p95", "95th percentile of the hybrid score in the rolling window", ["client"], registry=r)
++        self.window_flows = Gauge("fedguard_window_flows", "Flows currently in the rolling window", ["client"], registry=r)
++        self.psi = Gauge("fedguard_feature_psi", "PSI of a scaled input feature vs the training reference", ["client", "feature"], registry=r)
++        self.psi_max = Gauge("fedguard_feature_psi_max", "Maximum feature PSI in the rolling window", ["client"], registry=r)
++        self.drifted = Gauge("fedguard_features_drifted", f"Features with PSI >= {PSI_SIGNIFICANT}", ["client"], registry=r)
++        self.ref_loaded = Gauge("fedguard_drift_reference_loaded", "1 if a drift reference exists for the client", ["client"], registry=r)
++        self.target.set(float(target_flag_rate))
++        self._lock = threading.Lock()
++        self._rows: dict[str, deque] = {}
++        self._flags: dict[str, deque] = {}
++        self._scores: dict[str, deque] = {}
++        self._counts: dict[str, int] = {}
++        self._reference: dict[str, Optional[dict]] = {}
++
++    # ------------------------------------------------------------------ public
++    def record_error(self, kind: str) -> None:
++        self.errors.labels(kind=kind).inc()
++
++    def render(self) -> bytes:
++        return self._generate(self.registry)
++
++    def observe(self, client: str, X: np.ndarray, output: Mapping[str, Any], latency_ms: float) -> None:
++        X = np.asarray(X, dtype=np.float32)
++        severity = np.asarray(output["severity"]).astype(str)
++        flagged = np.asarray(output["is_anomaly"], dtype=bool)
++        self.flows.labels(client=client).inc(len(X))
++        for level in ("MEDIUM", "HIGH"):
++            n = int((severity == level).sum())
++            if n:
++                self.flagged.labels(client=client, severity=level).inc(n)
++        self.latency.observe(float(latency_ms) / 1000.0)
++        with self._lock:
++            rows = self._rows.setdefault(client, deque())
++            flags = self._flags.setdefault(client, deque())
++            scores = self._scores.setdefault(client, deque())
++            rows.append(X); flags.append(flagged); scores.append(np.asarray(output["hybrid_score"], dtype=np.float64))
++            self._counts[client] = self._counts.get(client, 0) + len(X)
++            while self._counts[client] - len(rows[0]) >= self.window and len(rows) > 1:   # drop oldest whole batches
++                self._counts[client] -= len(rows[0])
++                rows.popleft(); flags.popleft(); scores.popleft()
++            window_X, window_flags = np.concatenate(rows), np.concatenate(flags)
++            window_scores = np.concatenate(scores)
++        self.window_flows.labels(client=client).set(len(window_X))
++        self.flag_rate.labels(client=client).set(float(window_flags.mean()))
++        self.score_p95.labels(client=client).set(float(np.percentile(window_scores, 95)))
++        if len(window_X) >= self.min_window:
++            self._update_drift(client, window_X)
++
++    # ------------------------------------------------------------------ drift
++    def _reference_for(self, client: str) -> Optional[dict]:
++        if client not in self._reference:
++            self._reference[client] = load_reference(self.artifacts_dir / client / REFERENCE_NAME)
++            self.ref_loaded.labels(client=client).set(1.0 if self._reference[client] else 0.0)
++        return self._reference[client]
++
++    def _update_drift(self, client: str, X: np.ndarray) -> None:
++        reference = self._reference_for(client)
++        if reference is None or X.shape[1] != len(self.features):
++            return
++        scores = drift_scores(reference, X, self.features)
++        summary = summarise_drift(scores)
++        for name, value in scores.items():
++            self.psi.labels(client=client, feature=name).set(value)
++        self.psi_max.labels(client=client).set(summary["psi_max"])
++        self.drifted.labels(client=client).set(summary["n_significant"])
+diff --git a/requirements-serving.txt b/requirements-serving.txt
+new file mode 100644
+index 0000000..0fd5478
+--- /dev/null
++++ b/requirements-serving.txt
+@@ -0,0 +1,15 @@
++# Minimal runtime for the API + dashboard image (no flwr / opacus / shap / pytest).
++# torch is installed separately from the CPU wheel index in the Dockerfile.
++numpy==1.26.4
++pandas==2.2.3
++pyarrow==18.1.0
++scikit-learn==1.5.2
++scipy>=1.11
++joblib==1.4.2
++fastapi==0.115.6
++pydantic>=2.7,<3
++uvicorn==0.34.0
++httpx==0.28.1
++streamlit==1.41.1
++plotly==5.24.1
++prometheus-client>=0.20
+diff --git a/requirements.txt b/requirements.txt
+index 0a4deaa..62c9020 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -27,6 +27,7 @@ pydantic>=2.7,<3
+ httpx==0.28.1
+ uvicorn==0.34.0
+ streamlit==1.41.1
++prometheus-client>=0.20      # /metrics endpoint (optional; the API runs without it)
+ plotly==5.24.1
+ 
+ # --- Testing ---
+diff --git a/tests/test_monitoring.py b/tests/test_monitoring.py
+new file mode 100644
+index 0000000..6a75546
+--- /dev/null
++++ b/tests/test_monitoring.py
+@@ -0,0 +1,190 @@
++"""Drift (PSI), Prometheus runtime monitor and the /metrics endpoint."""
++from __future__ import annotations
++
++import json
++
++import numpy as np
++import pytest
++
++from monitoring import drift
++
++NAMES = [f"f{i}" for i in range(6)]
++
++
++def _data(n=4000, seed=0, shift=0.0):
++    rng = np.random.default_rng(seed)
++    X = rng.normal(0, 1, (n, 6))
++    X[:, 0] = np.where(rng.random(n) < 0.8, 0.0, rng.lognormal(1, 1, n))        # zero-inflated feature
++    X[:, 1] += shift
++    return X
++
++
++def test_psi_is_small_for_the_same_distribution_and_large_for_a_shift():
++    ref = drift.build_reference(_data(seed=0), NAMES)
++    same = drift.drift_scores(ref, _data(seed=1), NAMES)
++    shifted = drift.drift_scores(ref, _data(seed=1, shift=1.5), NAMES)
++    assert max(same.values()) < 0.05
++    assert shifted["f1"] > drift.PSI_SIGNIFICANT and shifted["f2"] < 0.05
++    s = drift.summarise_drift(shifted)
++    assert s["top"][0]["feature"] == "f1" and s["n_significant"] == 1 and s["psi_max"] == pytest.approx(shifted["f1"])
++
++
++def test_zero_inflated_feature_merges_duplicate_quantile_edges():
++    ref = drift.build_reference(_data(), NAMES, bins=10)
++    assert len(ref["features"]["f0"]["edges"]) < len(ref["features"]["f1"]["edges"]) == 9
++    for entry in ref["features"].values():
++        assert sum(entry["expected"]) == pytest.approx(1.0) and len(entry["expected"]) == len(entry["edges"]) + 1
++    # the same zero-inflated distribution must not look drifted just because edges collapsed
++    assert drift.feature_psi(ref["features"]["f0"], _data(seed=3)[:, 0]) < 0.05
++
++
++def test_reference_validation_and_roundtrip(tmp_path):
++    with pytest.raises(ValueError):
++        drift.build_reference(np.zeros((5, 6)), NAMES)
++    with pytest.raises(ValueError):
++        drift.build_reference(_data(), NAMES[:3])
++    ref = drift.build_reference(_data(), NAMES)
++    path = drift.save_reference(ref, tmp_path / "c1" / drift.REFERENCE_NAME)
++    assert drift.load_reference(path) == json.loads(path.read_text())
++    assert drift.load_reference(tmp_path / "missing.json") is None
++    with pytest.raises(ValueError):
++        drift.drift_scores(ref, np.zeros((10, 4)), NAMES)
++
++
++def test_build_reference_cli_from_client_parquet(tmp_path):
++    import pandas as pd
++    from monitoring.build_reference import main
++    clients = tmp_path / "clients" / "client_1"
++    clients.mkdir(parents=True)
++    names = [f"feature_{i}" for i in range(63)]
++    pd.DataFrame(np.random.default_rng(0).normal(size=(2000, 63)), columns=names).to_parquet(clients / "train.parquet")
++    schema = tmp_path / "schema.json"
++    schema.write_text(json.dumps({"features": names, "n_features": 63}))
++    out = tmp_path / "artifacts"
++    assert main(["--clients-dir", str(tmp_path / "clients"), "--artifacts-dir", str(out), "--schema", str(schema), "--clients", "client_1"]) == 0
++    ref = drift.load_reference(out / "client_1" / drift.REFERENCE_NAME)
++    assert set(ref["features"]) == set(names) and ref["n_reference"] == 2000
++
++
++# --------------------------------------------------------------------------- #
++# Runtime monitor (needs prometheus_client)
++# --------------------------------------------------------------------------- #
++def _output(n, flag_fraction=0.05, seed=0):
++    rng = np.random.default_rng(seed)
++    flagged = rng.random(n) < flag_fraction
++    return {"is_anomaly": flagged, "severity": np.where(flagged, "MEDIUM", "NORMAL").astype(object),
++            "hybrid_score": rng.random(n) + flagged}
++
++
++def _metric(text: str, name: str, **labels) -> float:
++    for line in text.splitlines():
++        if line.startswith(name + "{") or line.startswith(name + " "):
++            if all(f'{k}="{v}"' in line for k, v in labels.items()):
++                return float(line.rsplit(" ", 1)[1])
++    raise AssertionError(f"{name}{labels} not found")
++
++
++@pytest.fixture()
++def monitor(tmp_path):
++    pytest.importorskip("prometheus_client")
++    from monitoring.runtime import RuntimeMonitor
++    ref_dir = tmp_path / "client_1"
++    drift.save_reference(drift.build_reference(_data(seed=0), NAMES), ref_dir / drift.REFERENCE_NAME)
++    return RuntimeMonitor(NAMES, tmp_path, window=1000, min_window=400)
++
++
++def test_counters_gauges_and_window(monitor):
++    for seed in range(3):
++        monitor.observe("client_1", _data(300, seed=seed), _output(300, 0.10, seed), latency_ms=12.0)
++    text = monitor.render().decode()
++    assert _metric(text, "fedguard_flows_scored_total", client="client_1") == 900
++    assert _metric(text, "fedguard_flows_flagged_total", client="client_1", severity="MEDIUM") > 0
++    assert _metric(text, "fedguard_target_flag_rate") == pytest.approx(0.05)
++    assert _metric(text, "fedguard_flag_rate", client="client_1") == pytest.approx(0.10, abs=0.04)
++    assert _metric(text, "fedguard_window_flows", client="client_1") == 900
++    assert _metric(text, "fedguard_predict_latency_seconds_count") == 3
++    monitor.record_error("client")
++    assert _metric(monitor.render().decode(), "fedguard_predict_errors_total", kind="client") == 1
++
++
++def test_window_is_bounded(monitor):
++    for seed in range(8):
++        monitor.observe("client_1", _data(300, seed=seed), _output(300, seed=seed), latency_ms=1.0)
++    assert _metric(monitor.render().decode(), "fedguard_window_flows", client="client_1") <= 1000 + 300
++
++
++def test_drift_gauges_react_to_a_shifted_window(monitor):
++    for seed in range(2):                                           # 600 in-distribution flows
++        monitor.observe("client_1", _data(300, seed=10 + seed), _output(300, seed=seed), 1.0)
++    text = monitor.render().decode()
++    assert _metric(text, "fedguard_drift_reference_loaded", client="client_1") == 1
++    assert _metric(text, "fedguard_feature_psi_max", client="client_1") < 0.1
++    for seed in range(4):                                           # then the environment changes
++        monitor.observe("client_1", _data(300, seed=20 + seed, shift=2.0), _output(300, 0.4, seed), 1.0)
++    text = monitor.render().decode()
++    assert _metric(text, "fedguard_feature_psi_max", client="client_1") > drift.PSI_SIGNIFICANT
++    assert _metric(text, "fedguard_features_drifted", client="client_1") >= 1
++    assert _metric(text, "fedguard_feature_psi", client="client_1", feature="f1") > drift.PSI_SIGNIFICANT
++    assert _metric(text, "fedguard_flag_rate", client="client_1") > 0.2
++
++
++def test_missing_reference_disables_drift_but_not_counters(tmp_path):
++    pytest.importorskip("prometheus_client")
++    from monitoring.runtime import RuntimeMonitor
++    m = RuntimeMonitor(NAMES, tmp_path, window=1000, min_window=100)
++    m.observe("client_2", _data(300), _output(300), 1.0)
++    text = m.render().decode()
++    assert _metric(text, "fedguard_drift_reference_loaded", client="client_2") == 0
++    assert "fedguard_feature_psi_max{" not in text and _metric(text, "fedguard_flows_scored_total", client="client_2") == 300
++
++
++# --------------------------------------------------------------------------- #
++# API integration
++# --------------------------------------------------------------------------- #
++def test_metrics_endpoint_counts_predictions_and_errors(monkeypatch):
++    pytest.importorskip("prometheus_client")
++    from fastapi.testclient import TestClient
++    from backend.main import create_app
++    from backend.services.inference_service import AlertStore, InferenceService
++    service = InferenceService(device="cpu", alerts=AlertStore(maxlen=50))
++    real_predict = service.predict
++    with TestClient(create_app(service)) as client:
++        flows = np.zeros((4, 63), np.float32).tolist()
++        assert client.post("/api/v1/predict", json={"client_id": 1, "flows": flows}).status_code == 200
++        monkeypatch.setattr(service, "predict", lambda *a, **k: (_ for _ in ()).throw(ValueError("bad batch")))
++        assert client.post("/api/v1/predict", json={"client_id": 1, "flows": flows}).status_code == 422
++        monkeypatch.setattr(service, "predict", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
++        assert client.post("/api/v1/predict", json={"client_id": 1, "flows": flows}).status_code == 500
++        monkeypatch.setattr(service, "predict", real_predict)
++        text = client.get("/metrics").text
++    assert _metric(text, "fedguard_flows_scored_total", client="client_1") == 4
++    assert _metric(text, "fedguard_predict_errors_total", kind="client") == 1
++    assert _metric(text, "fedguard_predict_errors_total", kind="server") == 1
++    assert _metric(text, "fedguard_predict_latency_seconds_count") == 1
++    assert "fedguard_target_flag_rate" in text
++
++
++def test_monitoring_can_be_disabled_and_never_breaks_inference(monkeypatch):
++    from fastapi.testclient import TestClient
++    from backend.main import create_app
++    from backend.services.inference_service import AlertStore, InferenceService
++    monkeypatch.setenv("FEDGUARD_MONITORING", "0")
++    with TestClient(create_app(InferenceService(device="cpu", alerts=AlertStore(maxlen=10)))) as client:
++        assert client.get("/metrics").status_code == 404
++        assert client.post("/api/v1/predict", json={"client_id": 1, "flows": np.zeros((2, 63), np.float32).tolist()}).status_code == 200
++    monkeypatch.delenv("FEDGUARD_MONITORING")
++
++    class Boom:
++        def observe(self, *a, **k):
++            raise RuntimeError("monitor bug")
++        def record_error(self, kind):
++            pass
++        def render(self):
++            return b""
++        content_type = "text/plain"
++
++    service = InferenceService(device="cpu", alerts=AlertStore(maxlen=10))
++    app = create_app(service)
++    service.monitor = Boom()
++    with TestClient(app) as client:                                   # a broken monitor must not fail the request
++        assert client.post("/api/v1/predict", json={"client_id": 1, "flows": np.zeros((2, 63), np.float32).tolist()}).status_code == 200

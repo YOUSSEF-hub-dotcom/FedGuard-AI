@@ -1,0 +1,53 @@
+# docker compose up --build
+#   API        http://localhost:8000   (/docs, /health, /metrics)
+#   Dashboard  http://localhost:8501
+#   Prometheus http://localhost:9090   (alerts: monitoring/alerts.yml)
+#
+# Point the volumes at the run you want to serve. Defaults serve the seed-42 run trained on data/clients_v2:
+#   FEDGUARD_ARTIFACTS=evaluation/runs_v2/seed_42/artifacts/local_only  FEDGUARD_CLIENTS=data/clients_v2
+# Build the drift reference once (it is read from <artifacts>/<client>/drift_reference.json):
+#   python -m monitoring.build_reference --clients-dir data\clients_v2 --artifacts-dir evaluation\runs_v2\seed_42\artifacts\local_only
+x-fedguard-env: &fedguard-env
+  FEDGUARD_ARTIFACTS_DIR: /srv/artifacts
+  FEDGUARD_CLIENTS_DIR: /srv/clients
+  FEDGUARD_SCHEMA_PATH: /srv/schema/feature_schema.json
+  FEDGUARD_EVALUATION_DIR: /srv/evaluation
+  FEDGUARD_ALERT_LOG: /srv/alerts/alerts.jsonl
+
+services:
+  api:
+    build: .
+    image: fedguard-ai:latest
+    environment: *fedguard-env
+    ports: ["8000:8000"]
+    volumes:
+      - ${FEDGUARD_ARTIFACTS:-./evaluation/runs_v2/seed_42/artifacts/local_only}:/srv/artifacts:rw
+      - ${FEDGUARD_CLIENTS:-./data/clients_v2}:/srv/clients:ro
+      - ./data/processed/feature_schema.json:/srv/schema/feature_schema.json:ro
+      - ${FEDGUARD_EVALUATION:-./evaluation/runs_v2/seed_42}:/srv/evaluation:ro
+      - fedguard-alerts:/srv/alerts
+    restart: unless-stopped
+
+  dashboard:
+    image: fedguard-ai:latest
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+    environment:
+      FEDGUARD_API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  fedguard-alerts:
+  prometheus-data:

@@ -304,3 +304,23 @@ python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluati
 python -m evaluation.multi_seed --runs-dir evaluation\runs_v2 --out-dir evaluation\runs_v2
 python -m evaluation.compare_runs --a evaluation --b evaluation\runs_v2 --label-a "old scaling" --label-b "std fallback"
 ```
+
+## Serving, Docker and monitoring
+
+```powershell
+# 1) drift reference per client (scaled Normal training rows -> quantile bins), stored next to the model artifacts
+python -m monitoring.build_reference --clients-dir data\clients_v2 --artifacts-dir evaluation\runs_v2\seed_42\artifacts\local_only
+
+# 2) run API + dashboard + Prometheus (artifacts/data are mounted, not baked into the image)
+docker compose up --build          # API :8000 (/docs, /health, /metrics), dashboard :8501, Prometheus :9090
+# serve a different run:
+$env:FEDGUARD_ARTIFACTS="evaluation/runs/seed_42/artifacts/local_only"; $env:FEDGUARD_CLIENTS="data/clients"; docker compose up
+```
+
+`/metrics` (Prometheus) exposes request/latency/error counters, flows scored and flagged per client and severity, the
+**rolling flag rate** (the detector is calibrated to flag ~5 % of NORMAL traffic, so a much higher rate means attack or
+environment shift; it is *not* an FPR), the rolling hybrid-score p95 and the **PSI of every scaled input feature** against
+the training reference. `monitoring/alerts.yml` ships rules for API down, flag rate > 3x target, PSI > 0.25, latency, server
+errors and a missing drift reference. Monitoring is optional (`FEDGUARD_MONITORING=0`, or no `prometheus-client`) and a
+monitoring failure never fails a prediction. The image contains only what the API/dashboard import (see `Dockerfile`);
+the TLS-audit panel of the dashboard needs `privacy/` and shows a validation error inside the container.

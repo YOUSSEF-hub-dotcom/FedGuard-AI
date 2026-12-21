@@ -1,0 +1,15 @@
+# Minimal runtime for the API + dashboard image (no flwr / opacus / shap / pytest).
+# torch is installed separately from the CPU wheel index in the Dockerfile.
+numpy==1.26.4
+pandas==2.2.3
+pyarrow==18.1.0
+scikit-learn==1.5.2
+scipy>=1.11
+joblib==1.4.2
+fastapi==0.115.6
+pydantic>=2.7,<3
+uvicorn==0.34.0
+httpx==0.28.1
+streamlit==1.41.1
+plotly==5.24.1
+prometheus-client>=0.20

@@ -24,6 +24,12 @@ def _service(request: Request):
     return request.app.state.inference_service
 
 
+def _count_error(request: Request, kind: str) -> None:
+    monitor = getattr(request.app.state, "monitor", None)
+    if monitor is not None:
+        monitor.record_error(kind)
+
+
 @router.get("/health", response_model=HealthResponse)
 async def health(request: Request):
     return await run_in_threadpool(_service(request).health)
@@ -44,8 +50,10 @@ async def predict(payload: FlowBatchRequest, request: Request):
             result["traffic_source"] = "request_flows"
         return result
     except (ValueError, FileNotFoundError) as exc:
+        _count_error(request, "client")
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:  # fail closed; never return partial inference payloads
+        _count_error(request, "server")
         raise HTTPException(status_code=500, detail=f"inference failed: {type(exc).__name__}") from exc
 
 
