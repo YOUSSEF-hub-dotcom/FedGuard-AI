@@ -28,3 +28,6 @@ evaluation/runs/
 # A/B runs and the alternative client data (scaling experiments); only aggregated reports are tracked
 evaluation/runs_*/
 data/clients_*/
+
+# patch files from the review workflow
+*.patch
