@@ -324,3 +324,13 @@ the training reference. `monitoring/alerts.yml` ships rules for API down, flag r
 errors and a missing drift reference. Monitoring is optional (`FEDGUARD_MONITORING=0`, or no `prometheus-client`) and a
 monitoring failure never fails a prediction. The image contains only what the API/dashboard import (see `Dockerfile`);
 the TLS-audit panel of the dashboard needs `privacy/` and shows a validation error inside the container.
+
+### Drift / attack demo against the running API
+
+```powershell
+python -m monitoring.simulate --client client_1 --other-client client_3 --clients-dir data\clients_v2
+```
+Replays three phases (own Normal traffic, another site's Normal traffic, own traffic with 30 % attacks) through
+`/api/v1/predict` and prints the rolling flag rate and PSI after each phase. In a test run the flag rate went from ~4 % to
+~16 % (other site, consistent with the cross-client study) and ~30 % (attack). **PSI rose in both** (0.28 / 0.24), so it is an
+"inputs changed" signal, not an attack-vs-drift classifier.

@@ -18,7 +18,7 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.client }} flags {{ $value | humanizePercentage }} of recent flows (calibrated for ~5% on normal traffic)"
-          description: "Either an attack is in progress or the environment shifted. Check fedguard_feature_psi_max for the same client: high PSI suggests recalibrating the threshold on this site."
+          description: "Either an attack is in progress or the environment shifted; the two cannot be told apart from PSI alone (both raise it). Inspect the most drifted features and score a trusted Normal sample from this site; if its flag rate is also high, recalibrate the threshold on the site."
 
       - alert: FedGuardFeatureDrift
         expr: fedguard_feature_psi_max > 0.25
@@ -26,7 +26,7 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.client }}: input drift (max PSI {{ $value | printf \"%.2f\" }})"
-          description: "Recent scaled inputs differ significantly from the training reference. Thresholds calibrated on the old distribution no longer hold (cross-client study: FPR roughly doubles after a distribution change)."
+          description: "Recent scaled inputs differ significantly from the training reference (new environment OR attack traffic). If it is a new environment, thresholds calibrated on the old distribution no longer hold (cross-client study: FPR roughly doubles after moving a model to another site)."
 
       - alert: FedGuardNoDriftReference
         expr: fedguard_drift_reference_loaded == 0

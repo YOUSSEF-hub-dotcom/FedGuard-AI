@@ -6,9 +6,10 @@ request path. Only the scaled feature rows and the scores are kept (in memory, b
 Reading the metrics (deployment has no labels):
 * ``fedguard_flag_rate`` is the share of recent flows flagged. The detector is calibrated to flag ``target_flag_rate``
   (5 %) of NORMAL traffic, so a rate far above it means either attacks or a shifted environment - it is NOT an FPR.
-* ``fedguard_feature_psi*`` compares the recent scaled inputs with the training reference; a high PSI with a high flag
-  rate suggests environment drift (recalibrate the threshold on the new site), a high flag rate with low PSI suggests
-  real anomalous traffic.
+* ``fedguard_feature_psi*`` compares the recent scaled inputs with the training reference. It tells you the INPUTS changed,
+  not why: in the replay demo (``python -m monitoring.simulate``) another site's normal traffic gave PSI 0.28 and an attack
+  mix gave PSI 0.24, so PSI cannot separate "new environment" from "attack". Look at WHICH features drifted
+  (``fedguard_feature_psi{feature=...}``) and confirm with a trusted Normal sample from the site before recalibrating.
 """
 from __future__ import annotations
 
