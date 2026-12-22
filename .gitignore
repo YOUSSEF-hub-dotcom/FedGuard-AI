@@ -31,3 +31,6 @@ data/clients_*/
 
 # patch files from the review workflow
 *.patch
+
+# patch files from the review workflow
+*.patch
