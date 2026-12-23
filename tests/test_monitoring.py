@@ -38,6 +38,40 @@ def test_zero_inflated_feature_merges_duplicate_quantile_edges():
     assert drift.feature_psi(ref["features"]["f0"], _data(seed=3)[:, 0]) < 0.05
 
 
+def _discrete(n=5000, seed=0):
+    """Count-like features whose values sit exactly on quantile edges (like Total Fwd Packets)."""
+    rng = np.random.default_rng(seed)
+    X = np.log1p(rng.geometric(0.5, size=(n, 6)).astype(np.float64))        # skewed: the lowest atom holds ~50 % of the flows
+    X[:, 5] = np.where(rng.random(n) < 0.8, 0.0, X[:, 5])
+    return X
+
+
+def test_psi_is_robust_to_last_bit_float_noise_on_discrete_features():
+    ref = drift.build_reference(_discrete(seed=0), NAMES)
+    X = _discrete(seed=1)
+    jitter = np.random.default_rng(2).choice([-1.0, 0.0, 1.0], size=X.shape) * 1.2e-7        # cross-platform log1p noise
+    noisy = X * (1 + jitter)
+    assert max(drift.drift_scores(ref, X, NAMES).values()) < 0.05
+    assert max(drift.drift_scores(ref, noisy, NAMES).values()) < 0.05                       # the regression this guards
+    # what the pre-fix exact comparison did with the very same data: at least one feature blows past the 0.25 threshold
+    def exact_psi(j):
+        entry = ref["features"][NAMES[j]]
+        got = np.bincount(np.searchsorted(entry["edges"], noisy[:, j], side="right"), minlength=len(entry["expected"])) / len(noisy)
+        a, b = np.clip(got, 1e-4, None), np.clip(entry["expected"], 1e-4, None)
+        return float(np.sum((a - b) * np.log(a / b)))
+    assert max(exact_psi(j) for j in range(5)) > 0.25
+
+
+def test_near_duplicate_edges_are_merged_and_real_drift_is_still_detected():
+    X = _discrete(seed=0)
+    X[:, 2] = np.where(np.arange(len(X)) % 2 == 0, 1.0, 1.0 + 3e-6)                         # two atoms 3e-6 apart
+    ref = drift.build_reference(X, NAMES)
+    edges = np.array(ref["features"]["f2"]["edges"])
+    assert (np.diff(edges) > 2 * drift.EDGE_TOL).all()
+    shifted = _discrete(seed=3) + 0.8                                                       # a genuine shift
+    assert max(drift.drift_scores(ref, shifted, NAMES).values()) > drift.PSI_SIGNIFICANT
+
+
 def test_reference_validation_and_roundtrip(tmp_path):
     with pytest.raises(ValueError):
         drift.build_reference(np.zeros((5, 6)), NAMES)

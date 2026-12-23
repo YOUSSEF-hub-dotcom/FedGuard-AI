@@ -21,7 +21,11 @@ COPY models ./models
 COPY preprocessing ./preprocessing
 COPY monitoring ./monitoring
 
-RUN useradd --create-home --uid 10001 fedguard && chown -R fedguard /app
+# /srv/* are the mount points of docker-compose.yml. They must exist AND be owned by the runtime user: a fresh named volume
+# (fedguard-alerts) inherits the ownership of the image directory, so the API can write /srv/alerts/alerts.jsonl.
+RUN useradd --create-home --uid 10001 fedguard \
+ && mkdir -p /srv/alerts /srv/artifacts /srv/clients /srv/schema /srv/evaluation \
+ && chown -R fedguard:fedguard /app /srv
 USER fedguard
 
 EXPOSE 8000 8501

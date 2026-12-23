@@ -334,3 +334,51 @@ Replays three phases (own Normal traffic, another site's Normal traffic, own tra
 `/api/v1/predict` and prints the rolling flag rate and PSI after each phase. In a test run the flag rate went from ~4 % to
 ~16 % (other site, consistent with the cross-client study) and ~30 % (attack). **PSI rose in both** (0.28 / 0.24), so it is an
 "inputs changed" signal, not an attack-vs-drift classifier.
+
+## Results and honest scope
+
+Measured results (3 seeds, macro over the five clients, paired tests) are generated, never typed, into
+[`docs/RESULTS.md`](docs/RESULTS.md):
+
+```powershell
+python -m evaluation.build_results --current evaluation\runs_v2 --baseline evaluation\runs `
+    --label-current "std-fallback scaling" --label-baseline "original scaling" --out docs\RESULTS.md
+```
+
+A one-page summary of what can and cannot be claimed is in [`docs/CV_SUMMARY.md`](docs/CV_SUMMARY.md).
+
+### Limitations (read before citing any number)
+
+**Data and protocol**
+- **CICIDS2017 only.** A 2017 lab capture with known labelling issues; five "organizations" are contiguous blocks of the
+  capture (different source days), not real independent networks. Heterogeneity is therefore moderate and artificial.
+- **Test Normal flows come from the same capture blocks as the training flows** (random split inside a block). A proxy
+  experiment with a temporal split lowered ROC-AUC by ~0.02 and pushed the FPR from 5 % to ~7 %, so deployed FPR will be
+  somewhat higher than the calibrated 5 %. A real temporal / cross-day evaluation has not been done.
+- **3 seeds and many comparisons.** Welch tests with n = 3 have low power, and the A/B report runs ~50 uncorrected
+  comparisons. "Within noise" means *not detected*, not *no effect*; leave-one-client-out and the explainability runs use a
+  single seed.
+
+**What the detector cannot do**
+- **Web Attacks are essentially undetected** (recall ≈ 4-11 % at 5 % FPR, TPR@1 %FPR ≈ 0.6 %). A single flow feature separates them
+  from Normal (AUC ≈ 0.94) but their values lie *inside* the Normal range, so a Normal-only (one-class) detector cannot flag them
+  without flagging Normal traffic. Fixing this needs labelled/semi-supervised signal or application-layer features.
+- **Brute Force detection leans on `Destination Port`** (single-feature AUC 0.997): it will not generalise to the same attack on
+  another port/service.
+- **Strict operating points are weak for most families**: at 1 % FPR only DoS/DDoS are caught reliably.
+
+**Federated learning**
+- **No accuracy advantage over local training was demonstrated.** Local models are more accurate and far more stable across seeds
+  (std 0.6-3 points vs 5-13 for FedAvg). The federated global autoencoder gave only a small, not significant gain when onboarding a
+  new client (+3.4 points TPR@5 %FPR over another client's local autoencoder, single seed).
+- **Thresholds must be calibrated per site.** Moving a trained pipeline to another client roughly doubled the false-alarm rate
+  (≈ 5 % → ≈ 10 %) for local *and* federated models.
+- **Privacy:** differential privacy and SecAgg+ are implemented but SecAgg+ was **not** part of the evaluation runs (0 bytes of
+  protocol overhead), the FL server has no client authentication, and the DP results are only as good as the runs that include them
+  (see `docs/RESULTS.md`, section 6).
+
+**Serving and monitoring**
+- The API has **no authentication**. The Docker image was verified on one machine (WSL2/Docker Desktop).
+- `fedguard_flag_rate` is **not an FPR** (there are no labels in production) and **PSI cannot tell an attack from a new environment**
+  (both raised it in the replay demo); treat them as triggers for investigation.
+- SHAP attributions describe the model, not causality; correlated flow features share credit.
